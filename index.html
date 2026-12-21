@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abyss Deck — Crônicas Infinitas</title>
+  <link rel="icon" type="image/png" href="build/icon.png" />
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="styles.css?v=6" />
+</head>
+<body>
+  <div id="app">
+    <div class="crt-overlay" aria-hidden="true"></div>
+
+    <!-- ========== TELA TÍTULO / SELEÇÃO DE CLASSE ========== -->
+    <section id="title-screen" class="screen active">
+      <canvas id="title-shader-canvas" class="shader-canvas" aria-hidden="true"></canvas>
+      <div class="title-bg"></div>
+      <div class="title-vignette"></div>
+      <div class="title-content">
+        <div class="title-header">
+          <div class="title-badge">ROGUELIKE DECKBUILDER • MAPA RAMIFICADO • EDIÇÕES HOLO &amp; BREAK</div>
+          <h1 class="game-logo">ABYSS<span>DECK</span></h1>
+          <p class="game-subtitle">Crônicas Infinitas: suba a torre, monte seu baralho, quebre a guarda do Abismo.</p>
+        </div>
+
+        <div class="hero-select-grid" id="hero-select-grid"></div>
+
+        <div class="difficulty-row" id="difficulty-row" role="group" aria-label="Dificuldade"></div>
+
+        <div class="title-actions">
+          <button id="btn-continue-run" class="btn-primary btn-continue hidden"></button>
+          <button id="btn-start-run" class="btn-primary btn-glow"></button>
+          <button id="btn-open-modules-title" class="btn-ghost"></button>
+          <button id="btn-music-title" class="btn-icon" title="Trilha Ambiente"></button>
+          <button id="btn-mute-title" class="btn-icon" title="Som"></button>
+        </div>
+
+        <div class="stats-bar" id="title-stats"></div>
+      </div>
+    </section>
+
+    <!-- ========== TELA DO MAPA RAMIFICADO (SLAY THE SPIRE) ========== -->
+    <section id="map-screen" class="screen">
+      <canvas id="map-shader-canvas" class="shader-canvas" data-dynamic-theme="true" aria-hidden="true"></canvas>
+      <div class="map-vignette"></div>
+
+      <header class="spire-topbar">
+        <div class="topbar-left">
+          <button id="btn-map-home" class="hud-chip clickable icon-only" data-tip="Voltar ao Menu (Run salva)"></button>
+          <div class="hero-mini-pill" id="map-hero-pill"></div>
+          <div class="hud-chip hp-chip" id="map-hp-chip"></div>
+          <div class="hud-chip gold" id="map-gold-chip"></div>
+          <div class="potions-belt" id="map-potions"></div>
+        </div>
+        <div class="topbar-center">
+          <div class="act-banner-pill" id="map-act-title">ATO I — FLORESTA CREPUSCULAR</div>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-map-back-battle" class="btn-primary sm hidden">VOLTAR AO COMBATE</button>
+          <button id="btn-map-deck" class="hud-chip clickable" data-tip="Inspecionar Baralho (D)"></button>
+          <button id="btn-map-modules" class="hud-chip clickable icon-only" data-tip="Painel Modular &amp; Pular Fase"></button>
+          <button id="btn-map-music" class="hud-chip clickable icon-only" data-tip="Trilha Ambiente"></button>
+          <button id="btn-map-mute" class="hud-chip clickable icon-only" data-tip="Som"></button>
+        </div>
+      </header>
+      <div class="relic-shelf" id="map-relic-shelf"></div>
+
+      <main class="map-layout">
+        <div class="map-parchment">
+          <div class="map-parchment-head">
+            <span class="map-kicker">ESCOLHA SEU CAMINHO PARA O TOPO</span>
+            <span class="map-floor-badge" id="map-floor-badge">ANDAR 0</span>
+          </div>
+          <div class="map-canvas-wrap" id="map-canvas-wrap">
+            <svg id="map-edges-svg" class="map-edges-svg" viewBox="0 0 760 560" preserveAspectRatio="none"></svg>
+            <div id="map-nodes-layer" class="map-nodes-layer"></div>
+          </div>
+        </div>
+
+        <aside class="map-sidebar">
+          <div class="sidebar-card">
+            <h3>Legenda da Torre</h3>
+            <div class="legend-list" id="map-legend"></div>
+          </div>
+          <div class="sidebar-card">
+            <h3>Resumo da Run</h3>
+            <div class="run-summary-grid" id="map-run-summary"></div>
+          </div>
+        </aside>
+      </main>
+    </section>
+
+    <!-- ========== TELA DE BATALHA ========== -->
+    <section id="battle-screen" class="screen">
+      <canvas id="battle-shader-canvas" class="shader-canvas battle-shader" data-dynamic-theme="true" aria-hidden="true"></canvas>
+      <div id="arena-bg" class="arena-bg"></div>
+      <div id="arena-tint" class="arena-tint"></div>
+      <canvas id="bg-fx-canvas" class="fx-canvas bg-canvas" aria-hidden="true"></canvas>
+
+      <!-- Barra Superior Slay the Spire -->
+      <header class="spire-topbar">
+        <div class="topbar-left">
+          <button id="btn-home" class="hud-chip clickable icon-only" data-tip="Voltar ao Menu (Run salva automaticamente)"></button>
+          <div class="hero-mini-pill" id="hud-hero-pill"></div>
+          <div class="hud-chip gold" id="hud-gold-chip"></div>
+          <div class="potions-belt" id="hud-potions"></div>
+        </div>
+
+        <div class="topbar-center">
+          <div class="stage-pill">
+            <span class="stage-floor" id="hud-floor">ANDAR 1</span>
+            <span class="stage-name" id="hud-stage-name">Portão da Vila</span>
+            <span class="stage-biome" id="hud-biome">Floresta</span>
+          </div>
+          <div id="hud-affixes" class="affix-row"></div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="hud-chip turn">TURNO <span id="hud-turn">1</span></div>
+          <button id="btn-open-map" class="hud-chip clickable map-chip" data-tip="Abrir Mapa da Torre (M)"></button>
+          <button id="btn-speed" class="hud-chip clickable" data-tip="Velocidade das animações">1×</button>
+          <button id="btn-toggle-log" class="hud-chip clickable icon-only" data-tip="Registro de Combate"></button>
+          <button id="btn-open-modules" class="hud-chip clickable icon-only" data-tip="Painel Modular &amp; Pular Fase"></button>
+          <button id="btn-open-deck" class="hud-chip clickable" data-tip="Ver Baralho Completo (D)"></button>
+          <button id="btn-music" class="hud-chip clickable icon-only" data-tip="Trilha Ambiente"></button>
+          <button id="btn-mute" class="hud-chip clickable icon-only" data-tip="Som"></button>
+        </div>
+      </header>
+
+      <!-- Bandeja de Relíquias (estilo Jokers do Balatro / Relíquias do Spire) -->
+      <div class="relic-shelf" id="hud-relics"></div>
+
+      <!-- Banner de introdução da fase -->
+      <div id="stage-intro-banner" class="stage-intro-banner"></div>
+
+      <!-- Equação de Dano estilo Balatro (BASE × MULT = TOTAL) -->
+      <div id="score-equation" class="score-equation hidden">
+        <div class="eq-boxes">
+          <div class="eq-chip eq-base" id="eq-base-box">
+            <span class="eq-lbl">BASE</span>
+            <strong id="eq-base-val">0</strong>
+          </div>
+          <span class="eq-op">×</span>
+          <div class="eq-chip eq-mult" id="eq-mult-box">
+            <span class="eq-lbl">MULT</span>
+            <strong id="eq-mult-val">1.0</strong>
+          </div>
+          <span class="eq-op">=</span>
+          <div class="eq-chip eq-total" id="eq-total-box">
+            <span class="eq-lbl">IMPACTO</span>
+            <strong id="eq-total-val">0</strong>
+          </div>
+        </div>
+        <div class="eq-steps" id="eq-steps"></div>
+      </div>
+
+      <div id="turn-banner" class="turn-banner" aria-hidden="true"></div>
+
+      <!-- Dicas da primeira batalha -->
+      <aside id="tutorial-panel" class="tutorial-panel hidden">
+        <h3>Como sobreviver</h3>
+        <ol>
+          <li><b>Leia a intenção</b> acima do inimigo: é o que ele fará no próximo turno.</li>
+          <li><b>Acerte a fraqueza</b> (ícones sob a vida dele) para esvaziar os losangos de Postura e causar <b>BREAK</b>: ele perde o turno.</li>
+          <li><b>Arraste ou clique</b> as cartas (teclas 1 a 9) e encerre o turno com <b>E</b>.</li>
+        </ol>
+        <button id="btn-tutorial-ok" class="btn-primary sm">Entendi</button>
+      </aside>
+
+      <!-- Log de combate colapsável -->
+      <aside id="combat-log-panel" class="combat-log-panel hidden">
+        <div class="combat-log-head">
+          <span>Registro de Batalha</span>
+          <button id="btn-close-log" class="btn-mini">✕</button>
+        </div>
+        <div id="combat-log-list" class="combat-log-list"></div>
+      </aside>
+
+      <!-- Área dos combatentes -->
+      <main class="arena-stage" id="arena-stage">
+        <div class="hero-zone" id="hero-zone">
+          <div id="hero-incoming-pill" class="incoming-pill hidden"></div>
+          <div id="combo-counter" class="combo-counter hidden"></div>
+          <div class="unit-aura" id="hero-aura"></div>
+          <div class="unit-floor-sigil hero-sigil"></div>
+          <div class="sprite-wrap hero-sprite-wrap" id="hero-anchor">
+            <img id="hero-sprite" class="unit-sprite hero-sprite" src="" alt="Herói" />
+          </div>
+          <div class="unit-hud hero-hud">
+            <div class="unit-hud-head">
+              <span class="unit-name" id="hero-name">Kael</span>
+              <span class="limit-inline" id="hero-limit-text">LIMIT 0%</span>
+            </div>
+            <div class="hp-row-wrap">
+              <div class="shield-crest hidden" id="hero-block"></div>
+              <div class="hp-bar spire-hp">
+                <div class="hp-trail" id="hero-hp-trail"></div>
+                <div class="hp-fill hero-hp" id="hero-hp-fill"></div>
+                <div class="hp-incoming-slice" id="hero-hp-incoming"></div>
+                <span id="hero-hp-text">80/80</span>
+              </div>
+            </div>
+            <div class="limit-bar slim">
+              <div class="limit-fill" id="hero-limit-fill"></div>
+            </div>
+            <div class="status-row" id="hero-statuses"></div>
+          </div>
+        </div>
+
+        <div class="enemies-zone" id="enemies-zone"></div>
+      </main>
+
+      <!-- Mão de cartas 3D + Controles -->
+      <footer class="battle-footer">
+        <div class="footer-left">
+          <div class="energy-orb" id="energy-orb" data-tip="Energia / Mana disponível neste turno">
+            <div class="orb-ring"></div>
+            <span class="orb-val" id="energy-val">3/3</span>
+            <span class="orb-lbl">MANA</span>
+          </div>
+          <div class="piles-stack">
+            <button class="deck-stack-btn clickable" id="draw-pile-btn" data-tip="Ver Pilha de Compra (ordem oculta)">
+              <span class="pile-ico" id="draw-pile-ico"></span>
+              <strong id="draw-count">5</strong>
+            </button>
+            <button class="deck-stack-btn exhaust clickable hidden" id="exhaust-pile-btn" data-tip="Cartas Esgotadas &amp; Poderes Ativos">
+              <span class="pile-ico" id="exhaust-pile-ico"></span>
+              <strong id="exhaust-count">0</strong>
+            </button>
+          </div>
+        </div>
+
+        <div class="hand-container" id="hand-container"></div>
+
+        <div class="footer-right">
+          <button id="btn-limit" class="btn-limit" disabled>
+            <span class="limit-spark" id="btn-limit-ico"></span>
+            <span>LIMIT BREAK</span>
+          </button>
+          <button id="btn-end-turn" class="btn-end-turn" data-tip="Encerrar Turno (E ou Espaço)">
+            ENCERRAR TURNO
+          </button>
+          <button class="deck-stack-btn discard clickable" id="discard-pile-btn" data-tip="Ver Pilha de Descarte">
+            <span class="pile-ico" id="discard-pile-ico"></span>
+            <strong id="discard-count">0</strong>
+          </button>
+        </div>
+      </footer>
+
+      <canvas id="combat-fx-canvas" class="fx-canvas top-canvas" aria-hidden="true"></canvas>
+    </section>
+
+    <!-- ========== OVERLAYS ========== -->
+    <div id="fx-layer" class="fx-layer"></div>
+    <div id="break-banner" class="break-banner"></div>
+    <div id="limit-cutin" class="limit-cutin"></div>
+    <div id="rich-tooltip" class="rich-tooltip hidden"></div>
+
+    <!-- Modal de Recompensa / Fogueira / Loja / Baú / Santuário -->
+    <div id="reward-modal" class="modal hidden">
+      <div class="modal-card wide">
+        <div id="reward-content"></div>
+      </div>
+    </div>
+
+    <!-- Modal de Inspeção de Cartas (Deck / Compra / Descarte / Esgotadas) -->
+    <div id="deck-modal" class="modal hidden">
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h2 id="deck-modal-title">Seu Baralho</h2>
+          <button class="btn-close" data-close="deck-modal">✕</button>
+        </div>
+        <p id="deck-modal-sub" class="muted"></p>
+        <div id="deck-grid" class="deck-grid"></div>
+      </div>
+    </div>
+
+    <!-- Modal de Módulos (JSON modular + Pular para fase 0..∞) -->
+    <div id="modules-modal" class="modal hidden">
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h2>Painel Modular — Fases 0 → ∞</h2>
+          <button class="btn-close" data-close="modules-modal">✕</button>
+        </div>
+        <div class="modules-body">
+          <div class="module-jump-box">
+            <div>
+              <h3>Saltar direto para qualquer fase (0 até ∞)</h3>
+              <p class="muted">As fases 0–9 são artesanais. A partir da 10 o motor gera biomas, afixos e escalas infinitamente.</p>
+            </div>
+            <div class="jump-controls">
+              <input id="input-jump-floor" type="number" min="0" max="999999" value="0" />
+              <button id="btn-jump-floor" class="btn-primary">IR PARA FASE</button>
+            </div>
+          </div>
+          <div class="quick-floors" id="quick-floors"></div>
+
+          <div class="module-editor">
+            <div class="module-editor-head">
+              <h3>Override Modular de Fases (JSON)</h3>
+              <div class="editor-actions">
+                <button id="btn-load-sample-mod" class="btn-ghost sm">Carregar Exemplo</button>
+                <button id="btn-save-mod" class="btn-primary sm">Aplicar JSON</button>
+                <button id="btn-clear-mod" class="btn-ghost sm">Limpar</button>
+              </div>
+            </div>
+            <textarea id="mod-json-input" spellcheck="false" placeholder='Ex: { "0": { "name": "Horda Goblin", "biome": "forest", "type": "elite", "enemies": ["goblin_scout", "goblin_shaman", "goblin_scout"], "affixes": ["enraged"] } }'></textarea>
+            <div id="mod-status" class="muted"></div>
+            <div class="module-ids" id="module-ids-ref"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Vitória / Derrota -->
+    <div id="end-modal" class="modal hidden">
+      <div class="modal-card">
+        <div id="end-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/ui/app.js?v=6"></script>
+</body>
+</html>

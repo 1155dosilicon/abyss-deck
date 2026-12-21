@@ -1,0 +1,73 @@
+{
+  "name": "abyss-deck",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "desktopName": "abyss-deck.desktop",
+  "author": "1155dosilicon",
+  "license": "MIT",
+  "homepage": "https://github.com/1155dosilicon/abyss-deck",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/1155dosilicon/abyss-deck.git"
+  },
+  "description": "Roguelike de cartas estilo RPG anime modular com fases de 0 até infinito",
+  "scripts": {
+    "start": "electron .",
+    "start:web": "python3 -m http.server 8765",
+    "test": "node tests/engine.test.mjs",
+    "balance": "node tests/balance.mjs",
+    "build:linux": "electron-builder --linux",
+    "build:win": "electron-builder --win",
+    "build:all": "electron-builder --linux --win",
+    "install:linux": "bash scripts/install-linux.sh",
+    "uninstall:linux": "bash scripts/uninstall-linux.sh"
+  },
+  "build": {
+    "appId": "com.abyssdeck.game",
+    "productName": "Abyss Deck",
+    "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "assets/**/*",
+      "src/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "executableName": "abyss-deck",
+      "category": "Game",
+      "icon": "build/icon.png",
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Name": "Abyss Deck",
+          "Comment": "Roguelike de cartas RPG dark fantasy",
+          "Categories": "Game;CardGame;RolePlaying;"
+        }
+      }
+    },
+    "win": {
+      "target": [
+        "portable",
+        "zip"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

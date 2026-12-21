@@ -1,0 +1,88 @@
+// Catálogo modular de Poções Táticas — Abyss Deck
+// Consumíveis usáveis a qualquer momento no turno do jogador sem gastar Energia.
+
+export const POTIONS = [
+  {
+    id: 'ruby_potion',
+    name: 'Poção Rubi',
+    icon: 'potion_ruby',
+    color: '#f43f5e',
+    rarity: 'common',
+    price: 35,
+    target: 'self',
+    fx: 'heal',
+    desc: 'Recupera 24 HP imediatamente.',
+    effects: [{ kind: 'heal', amount: 24 }],
+  },
+  {
+    id: 'ether_vial',
+    name: 'Frasco de Éter',
+    icon: 'potion_ether',
+    color: '#38bdf8',
+    rarity: 'common',
+    price: 40,
+    target: 'self',
+    fx: 'arcane',
+    desc: 'Ganha +2 Energia e compra 1 carta neste turno.',
+    effects: [
+      { kind: 'energy', amount: 2 },
+      { kind: 'draw', amount: 1 },
+    ],
+  },
+  {
+    id: 'breaker_oil',
+    name: 'Óleo de Ruptura',
+    icon: 'potion_break',
+    color: '#facc15',
+    rarity: 'uncommon',
+    price: 48,
+    target: 'all',
+    fx: 'lightning',
+    desc: 'Reduz 2 de Postura em TODOS os inimigos (quebra escudos!).',
+    effects: [{ kind: 'postureDamage', amount: 2, target: 'all' }],
+  },
+  {
+    id: 'iron_elixir',
+    name: 'Elixir de Aço',
+    icon: 'potion_iron',
+    color: '#94a3b8',
+    rarity: 'common',
+    price: 35,
+    target: 'self',
+    fx: 'shield',
+    desc: 'Ganha 18 Escudo e +3 Espinhos pelo combate.',
+    effects: [
+      { kind: 'block', amount: 18 },
+      { kind: 'status', status: 'thorns', amount: 3, target: 'self' },
+    ],
+  },
+  {
+    id: 'fury_draught',
+    name: 'Fúria Líquida',
+    icon: 'potion_fury',
+    color: '#f97316',
+    rarity: 'uncommon',
+    price: 42,
+    target: 'self',
+    fx: 'buff',
+    desc: 'Ganha +3 Força pelo resto do combate.',
+    effects: [{ kind: 'status', status: 'strength', amount: 3, target: 'self' }],
+  },
+  {
+    id: 'astral_nectar',
+    name: 'Néctar Astral',
+    icon: 'potion_astral',
+    color: '#c084fc',
+    rarity: 'rare',
+    price: 50,
+    target: 'self',
+    fx: 'arcane',
+    desc: 'Ganha +45 LIMIT e compra 2 cartas.',
+    effects: [
+      { kind: 'limit', amount: 45 },
+      { kind: 'draw', amount: 2 },
+    ],
+  },
+];
+
+export const POTION_MAP = Object.fromEntries(POTIONS.map((p) => [p.id, p]));
