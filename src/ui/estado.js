@@ -7,7 +7,7 @@ import { esconderDica } from './dica.js';
 
 const ajustes = loadSettings();
 sound.setMuted(ajustes.muted);
-sound.setMusic(ajustes.musicEnabled);
+sound.setMusic(ajustes.musica);
 
 export const state = {
   selectedHeroId: 'swordsman',

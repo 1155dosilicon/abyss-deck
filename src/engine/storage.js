@@ -14,7 +14,7 @@ const DEFAULT_STATS = {
 
 const DEFAULT_SETTINGS = {
   muted: false,
-  musicEnabled: false,
+  musica: true,
   fastMode: false,
   difficulty: 'normal',
   tutorialDone: false,

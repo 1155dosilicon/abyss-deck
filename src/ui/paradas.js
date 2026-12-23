@@ -60,7 +60,7 @@ export function abrirRecompensa(stage, aoFim) {
 }
 
 export function abrirTesouro(aoFim) {
-  sound.play('gold');
+  sound.play('chest');
   const novas = reliquiasNovas();
   guardarPremio({ bau: true, ouro: 38 + Math.floor(Math.random() * 22), relic: novas.length ? sorteia(novas).id : null, potion: sorteia(POTIONS).id, cards: [] });
   abrirPremio(aoFim);
@@ -432,6 +432,7 @@ export function abrirEvento(aoFim) {
 export function abrirFim(venceu, combat) {
   const r = state.run;
   sound.play(venceu ? 'victory' : 'defeat');
+  sound.tema('mapa');
   clearSavedRun();
   const algoz = combat.enemies.filter((e) => e.hp > 0).map((e) => e.name).join(' e ');
   const dif = DIFFICULTY_MAP[r.difficulty]?.name;
