@@ -39,7 +39,7 @@ export const HEROES = [
     tagline: 'Um elemento para cada fraqueza. Quebra a guarda de qualquer um.',
     sprite: 'assets/img/hero_arcanist.png',
     accent: '#62aecb',
-    maxHp: 74,
+    maxHp: 80,
     maxEnergy: 3,
     limitName: 'Supernova',
     limitDesc: 'Causa 9 Fogo, 9 Gelo e 9 Raio em todos. Compra 2 cartas.',

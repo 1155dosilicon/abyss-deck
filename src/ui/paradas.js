@@ -8,8 +8,10 @@ import { TOTAL_FASES } from '../data/stages.js';
 import { sound } from '../engine/audio.js';
 import { CURA_FOGUEIRA, generateRewards, generateShopInventory, usefulEdition } from '../engine/combat.js';
 import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from '../engine/events.js';
+import { nivelAposRun } from '../engine/adapt.js';
 import { rngDaSala } from '../engine/mapgen.js';
-import { clearSavedRun, saveActiveRun } from '../engine/storage.js';
+import { clearSavedRun, saveActiveRun, saveSettings } from '../engine/storage.js';
+import { revelarCarta } from './brilho.js';
 import { renderCardEl } from './carta.js';
 import { esconderDica } from './dica.js';
 import { $, closeModal, nav, openModal, sorteia, state } from './estado.js';
@@ -51,10 +53,10 @@ function guardarPremio(premio) {
   saveActiveRun(state.run);
 }
 
-export function abrirRecompensa(stage, aoFim) {
+export function abrirRecompensa(stage, aoFim, aviso = '') {
   const { gold, cards, relic, potion } = generateRewards(state.run, stage);
   guardarPremio({
-    bau: false, ouro: gold, relic: relic?.id, potion: potion?.id, cards: cards.map(({ id, upgraded, edition }) => ({ id, upgraded, edition })),
+    bau: false, aviso, ouro: gold, relic: relic?.id, potion: potion?.id, cards: cards.map(({ id, upgraded, edition }) => ({ id, upgraded, edition })),
   });
   abrirPremio(aoFim);
 }
@@ -73,7 +75,7 @@ export function abrirPremio(aoFim) {
   const relic = RELIC_MAP[premio.relic];
   const potion = POTION_MAP[premio.potion];
   janela(`${premio.bau ? cabeca('treasure', 'Baú esquecido') : cabeca('crown', 'Vitória')}
-    <p class="sub">${premio.bau ? `A fechadura já estava quebrada. Dentro havia ${premio.ouro} de ouro e mais isto:` : `+${premio.ouro} de ouro.${premio.cards.length ? ' Escolha uma carta para o baralho.' : ''}`}</p>
+    <p class="sub">${premio.bau ? `A fechadura já estava quebrada. Dentro havia ${premio.ouro} de ouro e mais isto:` : `+${premio.ouro} de ouro.${premio.cards.length ? ' Escolha uma carta para o baralho.' : ''}`}${premio.aviso ? ` <span class="abismo">${premio.aviso}</span>` : ''}</p>
     <div class="cartas" id="premio-cartas"></div>
     <div class="itens" id="premio-itens"></div>
     <footer><button class="botao" id="premio-sair"></button></footer>`);
@@ -118,8 +120,16 @@ export function abrirPremio(aoFim) {
       },
     }));
   }
-  premio.cards.map((c) => instantiateCard(c.id, c.upgraded, r.uidCounter, c.edition)).forEach((c) => $('premio-cartas').appendChild(renderCardEl(c, {
+  const cartas = premio.cards.map((c) => instantiateCard(c.id, c.upgraded, r.uidCounter, c.edition));
+  // Viram da mais comum para a mais rara; clicar numa carta fechada vira todas de uma vez.
+  const ORDEM = ['common', 'uncommon', 'rare', 'legendary'];
+  const nota = (c) => ORDEM.indexOf(c.rarity) * 10 + (c.edition && c.edition !== 'base' ? 5 : 0);
+  const fila = [...cartas].sort((a, b) => nota(a) - nota(b));
+  const abrir = [];
+  let espera = 260;
+  const elementos = new Map(cartas.map((c) => [c, renderCardEl(c, {
     onClick: (_, el) => {
+      if (el.classList.contains('fechada')) { abrir.forEach((f) => f()); return; }
       if (!premio.cards.length) return;
       sound.play('cardSnap');
       r.deck.push(c);
@@ -127,7 +137,13 @@ export function abrirPremio(aoFim) {
       [...$('premio-cartas').children].forEach((x) => x.classList.add(x === el ? 'escolhida' : 'apagada'));
       conferir();
     },
-  })));
+  })]));
+  cartas.forEach((c) => $('premio-cartas').appendChild(elementos.get(c)));
+  fila.forEach((c) => {
+    const i = ORDEM.indexOf(c.rarity);
+    espera += [240, 280, 620, 900][i] || 240;
+    abrir.push(revelarCarta(elementos.get(c), c, espera, () => sound.play(['cardSnap', 'buff', 'gold', 'ult'][i] || 'cardSnap')));
+  });
   $('premio-sair').textContent = premio.cards.length ? 'Pular carta' : 'Continuar';
   $('premio-sair').addEventListener('click', fechar);
 }
@@ -307,11 +323,14 @@ export function abrirFim(venceu, combat) {
   sound.play(venceu ? 'victory' : 'defeat');
   sound.tema('mapa');
   clearSavedRun();
+  const antes = r.nivel;
+  if (DIFFICULTY_MAP[r.difficulty]?.adaptavel) saveSettings({ nivel: nivelAposRun(r, venceu) });
+  const afrouxou = DIFFICULTY_MAP[r.difficulty]?.adaptavel && !venceu && antes > 0;
   const algoz = combat.enemies.filter((e) => e.hp > 0).map((e) => e.name).join(' e ');
   const dif = DIFFICULTY_MAP[r.difficulty]?.name;
   janela(`<div class="fim ${venceu ? 'venceu' : 'perdeu'}">
       <h1>${venceu ? 'Fundo do abismo' : 'Você caiu'}</h1>
-      <p>${venceu ? `Kael'Vorth está morto. ${combat.hero.name} desceu as ${TOTAL_FASES} fases e ainda precisa subir tudo de volta.` : `${algoz || 'Um ferimento'} parou ${combat.hero.name} na fase ${r.floor} de ${TOTAL_FASES}.`}</p>
+      <p>${venceu ? `Kael'Vorth está morto. ${combat.hero.name} desceu as ${TOTAL_FASES} fases e ainda precisa subir tudo de volta.` : `${algoz || 'Um ferimento'} parou ${combat.hero.name} na fase ${r.floor} de ${TOTAL_FASES}.`}${afrouxou ? ' <span class="abismo">O abismo vai pegar mais leve na próxima.</span>' : ''}</p>
       <img src="${combat.hero.sprite}" alt="">
       <dl>
         <div><dt>Fase</dt><dd>${r.floor}/${TOTAL_FASES}</dd></div>

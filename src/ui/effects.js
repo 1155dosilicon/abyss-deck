@@ -42,6 +42,16 @@ export function triggerShake(forte = false) {
   reanimar(tela, forte ? 'treme-forte' : 'treme');
 }
 
+/** Congela a cena por um instante: é o que dá peso ao golpe. */
+export async function pausaDeImpacto(ms) {
+  const tela = document.getElementById('battle-screen');
+  tela.classList.add('congela');
+  canvasFx.pausado = true;
+  await new Promise((ok) => setTimeout(ok, ms));
+  canvasFx.pausado = false;
+  tela.classList.remove('congela');
+}
+
 export function mostrarFaixa(titulo, sub = '', tom = '') {
   const el = document.getElementById('faixa');
   el.className = `faixa ${tom}`;

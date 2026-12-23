@@ -6,9 +6,10 @@ import { HEROES, HERO_MAP } from '../data/heroes.js';
 import { RELIC_MAP } from '../data/relics.js';
 import { BIOMES, FASES, TOTAL_FASES } from '../data/stages.js';
 import { sound } from '../engine/audio.js';
+import { ajustarAposLuta, lerNivel } from '../engine/adapt.js';
 import { CURA_CHEFE, createRun } from '../engine/combat.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds } from '../engine/mapgen.js';
-import { loadSavedRun, loadStats, recordFloorReached, saveActiveRun, saveSettings, saveStats } from '../engine/storage.js';
+import { loadSavedRun, loadSettings, loadStats, recordFloorReached, saveActiveRun, saveSettings, saveStats } from '../engine/storage.js';
 import { desenharPocoes, desenharReliquias, encerrarTurno, iniciarBatalha, teclaBatalha, usarLimite } from './batalha.js';
 import { ligarDicas } from './dica.js';
 import { $, closeModal, modalAberto, nav, openModal, showScreen, state, telaAtiva } from './estado.js';
@@ -82,6 +83,7 @@ function novaRun(seed = null) {
   sound.play('cardSnap');
   saveStats({ runs: loadStats().runs + 1 });
   state.run = createRun(state.selectedHeroId, 0, state.difficulty, typeof seed === 'number' && Number.isFinite(seed) ? seed : null);
+  state.run.nivel = lerNivel(loadSettings().nivel);
   state.run.mapState = generateRunMap(state.run.mapSeed);
   saveActiveRun(state.run);
   abrirMapa();
@@ -141,8 +143,10 @@ function aoVencerFase(stage) {
   }
   sound.play('victory');
   sound.tema('mapa');
+  const mudou = ajustarAposLuta(run, stage, state.combat.stats.damageTaken);
+  if (mudou) saveSettings({ nivel: run.nivel });
   if (stage.type === 'boss') run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * CURA_CHEFE));
-  abrirRecompensa(stage, voltarAoMapa);
+  abrirRecompensa(stage, voltarAoMapa, mudou < 0 ? 'Essa doeu: o abismo afrouxa um pouco.' : '');
 }
 
 // ---------- Mapa ----------
@@ -302,7 +306,7 @@ clique('btn-continuar', continuarRun, 'mapStep');
 clique('btn-dificuldade', () => {
   const i = DIFFICULTIES.findIndex((d) => d.id === state.difficulty);
   state.difficulty = DIFFICULTIES[(i + 1) % DIFFICULTIES.length].id;
-  saveSettings({ difficulty: state.difficulty });
+  saveSettings({ modo: state.difficulty });
   desenharTitulo();
 });
 document.querySelectorAll('[data-op="som"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ muted: sound.toggleMute() }); sound.play('click'); desenharOpcoes(); }));

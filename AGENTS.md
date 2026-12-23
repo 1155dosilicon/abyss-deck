@@ -13,12 +13,13 @@ src/data/              Catálogo declarativo puro (sem lógica de motor)
   potions.js           Poções táticas (efeitos via EFFECT_HANDLERS)
   events.js            Eventos de parada (ações via EVENT_ACTIONS)
   stages.js            10 fases, biomas, rotas de elite, afixos
-  difficulty.js        Escalas de HP/dano por dificuldade
+  difficulty.js        Escalas de HP/dano por dificuldade (`adaptavel: true` usa engine/adapt.js)
 
 src/engine/            Motor puro (100% Node.js / headless, ZERO acesso a DOM)
   rng.js               PRNG determinístico LCG (`createRng`, `seedFrom`, `combatRng`, `shuffle`, `pick`)
   status.js            Fonte única de verdade de status (`STATUS_DEFS`, `VALID_STATUSES`)
   enemy.js             Instanciação, intenções e estimativa de dano inimigo
+  adapt.js             Dificuldade Sob medida: `run.nivel` (0 a 12), `escalaDaRun`, `ajustarAposLuta`, `nivelAposRun`
   effects.js           `EFFECT_HANDLERS`, cálculo de dano/postura, `VALID_RELIC_HOOKS`
   rewards.js           Recompensas pós-combate e estoque de loja
   events.js            Regras puras dos eventos de parada (`EVENT_ACTIONS`, `resolveEventChoice`)
@@ -32,6 +33,7 @@ src/ui/                Apresentação DOM + Canvas (consome snapshots do motor)
   app.js               Telas, teclado, querystring de cena (`?fase=&hero=&seed=&elite=&diff=`), `window.__abyss`
   batalha.js           Renderização de combate e animações orientadas a eventos (`ev.snap`)
   paradas.js           Modais de recompensa, fogueira, loja, evento e fim de run
+  brilho.js            Pele das cartas em canvas: moldura por raridade, edições, chamas e revelação do prêmio
   carta.js / dica.js / effects.js / estado.js / fx-canvas.js / icons.js / card-art.js / tela.js
 
 scripts/agent-cli.mjs  CLI JSON headless para inspeção, validação, simulação e balanceamento
@@ -53,6 +55,9 @@ electron/main.cjs      Casca desktop + `--smoke-test` + flags `--fase= --hero= -
    * Ações novas de evento entram em `EVENT_ACTIONS` em `src/engine/events.js`.
    * Ícones novos entram em `src/ui/icons.js`; artes de carta em `src/ui/card-art.js`.
 7. **Sem etapa de build para jogar:** ES Modules nativos em `src/`, compatíveis direto com navegador e Electron.
+
+8. **Dificuldade só muda entre lutas:** `run.nivel` nunca é alterado durante um combate, e o jogador é avisado quando afrouxa.
+9. **Cartas na paleta:** `brilho.js` pinta com as rampas do jogo e dithering de Bayer. Sem `filter`, `mix-blend-mode`, degradê CSS ou rotação 3D.
 
 ## 3. Receitas rápidas para adicionar conteúdo
 
@@ -86,5 +91,5 @@ No console do navegador/Electron, `window.__abyss.snapshot()` expõe o estado at
 
 1. `npm run check` — 0 erros no catálogo e assets.
 2. `npm test` — todos os testes unitários, replay determinístico e eventos passando.
-3. `npm run agent -- balance --runs=200 --seed=1` — conferir `stuck: 0` e winrates saudáveis quando alterar números/mecânicas.
+3. `npm run agent -- balance --runs=200 --seed=1` — conferir `stuck: 0` e winrates saudáveis quando alterar números/mecânicas. Rode também `node tests/balance.mjs todos 480 adaptive novato` (e `casual`, `bom`): metas de vitória de 45 a 65%, 55 a 75% e 70 a 85%.
 4. `npm run smoke` — abre o Electron em modo `--smoke-test` e confirma 0 erros de console, fontes carregadas e `localStorage` funcional.

@@ -12,9 +12,10 @@ import {
 import { TOTAL_FASES } from '../data/stages.js';
 import { STATUS_DEFS } from '../engine/status.js';
 import { loadSettings, loadStats, saveStats } from '../engine/storage.js';
+import { copiarPele } from './brilho.js';
 import { formatCardDesc, renderCardEl } from './carta.js';
 import { dicaAcima, esconderDica } from './dica.js';
-import { mostrarFaixa, spawnElementFx, spawnFloatingText, spawnSpeechBubble, triggerLimitCutIn, triggerShake } from './effects.js';
+import { mostrarFaixa, pausaDeImpacto, spawnElementFx, spawnFloatingText, spawnSpeechBubble, triggerLimitCutIn, triggerShake } from './effects.js';
 import { $, closeModal, modalAberto, reanimar, showScreen, sleep, sorteia, state } from './estado.js';
 import { canvasFx } from './fx-canvas.js';
 import { uiIcon } from './icons.js';
@@ -444,6 +445,7 @@ function voarCarta(el) {
   if (!el) return;
   const r = el.getBoundingClientRect();
   const copia = el.cloneNode(true);
+  copiarPele(el, copia);
   copia.className = `${el.className} voando`;
   copia.style.left = `${r.left}px`;
   copia.style.top = `${r.top}px`;
@@ -556,14 +558,18 @@ async function animarEventos(eventos, fxPadrao, turnoInimigo) {
         sound.play(fx, combo++);
         reanimar(alvo, 'apanha');
         spawnElementFx(alvo, fx);
-        spawnFloatingText(alvo, ev.amount > 0 ? ev.amount : 'Bloqueou', ev.amount <= 0 ? 'escudo' : forte ? 'critico' : ev.weak ? 'fraco' : 'dano');
+        spawnFloatingText(alvo, ev.amount > 0 ? ev.amount : 'Bloqueou', ev.amount <= 0 ? 'escudo' : ev.amount >= 45 ? 'enorme' : forte ? 'critico' : ev.weak ? 'fraco' : 'dano');
         triggerShake(forte);
         renderUnits(ev.snap);
+        if (forte && !turnoInimigo) await pausaDeImpacto(ev.amount >= 45 ? 110 : 60);
         await sleep(turnoInimigo ? 160 : forte ? 170 : 110);
         break;
       }
       case 'enemyKilled':
         sound.play('enemyDie');
+        canvasFx.desmanchar(alvo?.querySelector('img'));
+        triggerShake(true);
+        await pausaDeImpacto(90);
         break;
       case 'postureHit':
         sound.play('lightning', combo++);
