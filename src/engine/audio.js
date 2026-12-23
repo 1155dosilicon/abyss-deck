@@ -1,5 +1,5 @@
 // Sintetizador procedural Web Audio API — Abyss Deck
-// Inspirado no áudio tátil de Balatro: cliques mecânicos de ficha/carta com escala musical ascendente no combo!
+// Cliques de carta e ficha com escala musical que sobe junto com o combo.
 
 class SoundEngine {
   constructor() {
@@ -59,7 +59,7 @@ class SoundEngine {
 
   startMusicLoop() {
     if (this.musicTimer) return;
-    // Loop hipnótico dark-jazz / dark-fantasy em Ré menor (estilo chill Balatro contrastando com impactos!)
+    // Loop lento em Ré menor
     const notes = [146.83, 220.0, 261.63, 329.63, 293.66, 220.0, 174.61, 164.81];
     const bass = [73.42, 73.42, 65.41, 65.41, 58.27, 58.27, 65.41, 82.41];
     this.musicTimer = setInterval(() => {
@@ -130,7 +130,7 @@ class SoundEngine {
     src.stop(now + dur + 0.02);
   }
 
-  // Balatro-style escalating chip & mult chimes!
+  // Notas que sobem a cada etapa da conta de dano
   playChipTick(step = 0) {
     if (this.muted) return;
     const mult = Math.pow(1.075, Math.min(step, 14));

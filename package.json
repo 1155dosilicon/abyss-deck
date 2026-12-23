@@ -11,10 +11,10 @@
     "type": "git",
     "url": "https://github.com/1155dosilicon/abyss-deck.git"
   },
-  "description": "Roguelike de cartas estilo RPG anime modular com fases de 0 até infinito",
+  "description": "Roguelike de cartas em pixel art: dez fases para o fundo do abismo",
   "scripts": {
     "start": "electron .",
-    "start:web": "python3 -m http.server 8765",
+    "start:web": "python jogar.py",
     "test": "node tests/engine.test.mjs",
     "balance": "node tests/balance.mjs",
     "build:linux": "electron-builder --linux",

@@ -91,9 +91,9 @@ function createMainWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: 'Abyss Deck — Crônicas Infinitas',
+    title: 'Abyss Deck',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
-    backgroundColor: '#09080f',
+    backgroundColor: '#0d0b14',
     autoHideMenuBar: true,
     fullscreen: startFullscreen,
     show: false,
@@ -137,12 +137,11 @@ function createMainWindow() {
     mainWindow = null;
   });
 
-  // Forward optional debug query params (e.g. --autostart=map) if provided
+  // Forward optional debug query params (e.g. --fase=7 --hero=guardian) if provided
   const query = new URLSearchParams();
   for (const arg of process.argv.slice(1)) {
-    if (arg.startsWith('--autostart=')) query.set('autostart', arg.slice('--autostart='.length));
     if (arg.startsWith('--hero=')) query.set('hero', arg.slice('--hero='.length));
-    if (arg.startsWith('--floor=')) query.set('floor', arg.slice('--floor='.length));
+    if (arg.startsWith('--fase=')) query.set('fase', arg.slice('--fase='.length));
   }
   const qs = query.toString();
   const entryUrl = `${SCHEME}://${HOST}/index.html${qs ? `?${qs}` : ''}`;
@@ -161,7 +160,7 @@ function createMainWindow() {
         const report = await win.webContents.executeJavaScript(`(async () => {
           await document.fonts.ready;
           const fonts = [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ':' + f.weight);
-          const heroes = document.querySelectorAll('#hero-select-grid > *').length;
+          const heroes = document.querySelectorAll('#herois > *').length;
           const origin = window.location.origin;
           localStorage.setItem('__smoke_check__', 'ok');
           const storageOk = localStorage.getItem('__smoke_check__') === 'ok';

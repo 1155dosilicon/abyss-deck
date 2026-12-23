@@ -1,12 +1,11 @@
-// Persistência modular em localStorage — recordes, run salva e fases customizadas
+// Persistência em localStorage: recordes, run salva e ajustes
 
 const KEY_STATS = 'abyss_deck_stats_v1';
-const KEY_CUSTOM_STAGES = 'abyss_deck_custom_stages_v1';
-const KEY_SAVED_RUN = 'abyss_deck_saved_run_v2';
+const KEY_SAVED_RUN = 'abyss_deck_saved_run_v3';
 const KEY_SETTINGS = 'abyss_deck_settings_v1';
 
 const DEFAULT_STATS = {
-  bestFloor: 0,
+  bestFase: 0,
   runs: 0,
   prototypeClears: 0,
   totalBreaks: 0,
@@ -42,25 +41,8 @@ export function saveStats(partial) {
 
 export function recordFloorReached(floor) {
   const s = loadStats();
-  if (floor > s.bestFloor) {
-    saveStats({ bestFloor: floor });
-  }
-}
-
-export function loadCustomStages() {
-  try {
-    const raw = localStorage.getItem(KEY_CUSTOM_STAGES);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveCustomStages(obj) {
-  try {
-    localStorage.setItem(KEY_CUSTOM_STAGES, JSON.stringify(obj || {}));
-  } catch {
-    // ignore
+  if (floor > s.bestFase) {
+    saveStats({ bestFase: floor });
   }
 }
 
@@ -72,7 +54,7 @@ export function saveActiveRun(run) {
       difficulty: run.difficulty || 'normal',
       pendingNodeId: run.pendingNodeId || null,
       seenEvents: run.seenEvents || [],
-      act: run.act || 1,
+      premio: run.premio || null,
       floor: run.floor,
       mapSeed: run.mapSeed || 1337,
       mapState: run.mapState || null,
@@ -91,7 +73,6 @@ export function saveActiveRun(run) {
       cardsPlayed: run.cardsPlayed || 0,
       totalDamageDealt: run.totalDamageDealt || 0,
       bestSingleHit: run.bestSingleHit || 0,
-      clearedPrototype: Boolean(run.clearedPrototype),
       uidN: run.uidCounter?.n || 100,
       deck: (run.deck || []).map((c) => ({ id: c.id, upgraded: Boolean(c.upgraded), edition: c.edition || 'base' })),
       savedAt: Date.now(),
