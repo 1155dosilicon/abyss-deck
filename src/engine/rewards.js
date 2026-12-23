@@ -1,0 +1,104 @@
+// Geração de recompensas pós-combate e estoque do mercador.
+
+import { CARDS, instantiateCard } from '../data/cards.js';
+import { POTIONS } from '../data/potions.js';
+import { RELICS } from '../data/relics.js';
+import { getRelicObjs, usefulEdition } from './effects.js';
+import { shuffle } from './rng.js';
+
+export function generateRewards(run, stage, rng = Math.random) {
+  const goldRelic = getRelicObjs(run).reduce((a, r) => a + (r.hook?.bonusGold || 0), 0);
+  const baseGold = stage.type === 'boss' ? 60 : stage.type === 'elite' ? 42 : 26;
+  const gold = baseGold + Math.floor(rng() * 14) + goldRelic;
+
+  const pool = CARDS.filter((c) => c.rarity !== 'starter' && (c.hero === 'any' || c.hero === run.heroId));
+  const weights = {
+    common: 48,
+    uncommon: 34,
+    rare: stage.type === 'boss' ? 40 : 16,
+    legendary: stage.type === 'boss' ? 20 : stage.floor >= 5 ? 7 : 2,
+  };
+
+  const picks = [];
+  const used = new Set();
+  for (let i = 0; i < 3; i++) {
+    const candidates = pool.filter((c) => !used.has(c.id));
+    if (candidates.length === 0) break;
+    const total = candidates.reduce((s, c) => s + (weights[c.rarity] || 10), 0);
+    let roll = rng() * total;
+    let chosen = candidates[0];
+    for (const c of candidates) {
+      roll -= weights[c.rarity] || 10;
+      if (roll <= 0) {
+        chosen = c;
+        break;
+      }
+    }
+    used.add(chosen.id);
+    const upgraded = stage.floor >= 5 && rng() < 0.25;
+    let edition = 'base';
+    const edRoll = rng();
+    const edBonus = stage.type === 'boss' ? 0.25 : stage.type === 'elite' ? 0.14 : 0;
+    if (edRoll < 0.06 + edBonus * 0.35) edition = 'polychrome';
+    else if (edRoll < 0.16 + edBonus * 0.6) edition = 'holo';
+    else if (edRoll < 0.30 + edBonus * 0.8) edition = 'foil';
+    else if (edRoll < 0.37 + edBonus * 0.4 && chosen.cost > 0) edition = 'runic';
+    picks.push(instantiateCard(chosen.id, upgraded, run.uidCounter, usefulEdition(chosen, edition)));
+  }
+
+  let relic = null;
+  const wantRelic = stage.type === 'boss' || stage.type === 'elite' || (stage.floor >= 2 && rng() < 0.08);
+  if (wantRelic) {
+    const available = RELICS.filter((r) => r.rarity !== 'starter' && !run.relics.includes(r.id));
+    if (available.length > 0) {
+      relic = available[Math.floor(rng() * available.length)];
+    }
+  }
+
+  let potion = null;
+  const hasBeltRoom = (run.potions || []).length < (run.maxPotions || 3);
+  const wantPotion = hasBeltRoom && (stage.type === 'boss' || stage.type === 'elite' || rng() < 0.48);
+  if (wantPotion) {
+    potion = POTIONS[Math.floor(rng() * POTIONS.length)];
+  }
+
+  return { gold, cards: picks, relic, potion };
+}
+
+export function generateShopInventory(run, floor = 0, rng = Math.random) {
+  const pool = shuffle(
+    CARDS.filter((c) => c.rarity !== 'starter' && (c.hero === 'any' || c.hero === run.heroId)),
+    rng
+  );
+  const rarityPrices = { common: 38, uncommon: 56, rare: 82, legendary: 115 };
+  const cards = pool.slice(0, 4).map((c, idx) => {
+    const upgraded = floor >= 4 && idx === 0;
+    const edition = idx === 0 ? 'holo' : idx === 2 ? 'foil' : idx === 3 && rng() < 0.45 ? 'polychrome' : 'base';
+    const card = instantiateCard(c.id, upgraded, run.uidCounter, usefulEdition(c, edition));
+    const edPremium = { polychrome: 32, holo: 22, foil: 14 }[card.edition] || 0;
+    const basePrice = (rarityPrices[c.rarity] || 45) + (upgraded ? 18 : 0) + edPremium;
+    const sale = idx === 1;
+    const price = sale ? Math.round(basePrice * 0.65) : basePrice;
+    return { card, price, sale, sold: false };
+  });
+
+  const availRelics = shuffle(
+    RELICS.filter((r) => r.rarity !== 'starter' && !run.relics.includes(r.id)),
+    rng
+  );
+  const relics = availRelics.slice(0, 2).map((r) => ({
+    relic: r,
+    price: r.price || 90,
+    sold: false,
+  }));
+
+  const availPotions = shuffle([...POTIONS], rng);
+  const potions = availPotions.slice(0, 2).map((p) => ({
+    potion: p,
+    price: p.price || 38,
+    sold: false,
+  }));
+
+  const removePrice = 45 + (run.cardRemovals || 0) * 15;
+  return { cards, relics, potions, removePrice, removedThisVisit: false };
+}

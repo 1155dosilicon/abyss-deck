@@ -137,11 +137,12 @@ function createMainWindow() {
     mainWindow = null;
   });
 
-  // Forward optional debug query params (e.g. --fase=7 --hero=guardian) if provided
+  // Forward optional debug query params (e.g. --fase=7 --hero=guardian --seed=42 --elite=1) if provided
   const query = new URLSearchParams();
   for (const arg of process.argv.slice(1)) {
-    if (arg.startsWith('--hero=')) query.set('hero', arg.slice('--hero='.length));
-    if (arg.startsWith('--fase=')) query.set('fase', arg.slice('--fase='.length));
+    for (const key of ['hero', 'fase', 'seed', 'elite', 'diff']) {
+      if (arg.startsWith(`--${key}=`)) query.set(key, arg.slice(key.length + 3));
+    }
   }
   const qs = query.toString();
   const entryUrl = `${SCHEME}://${HOST}/index.html${qs ? `?${qs}` : ''}`;

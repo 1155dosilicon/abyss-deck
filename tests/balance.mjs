@@ -11,9 +11,8 @@ const DIFF = process.argv[4] || 'normal';
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const T = { enemyTurns: 0, stunned: 0 };
 
-function score(c, card, enemy) {
+function score(c, card, enemy, inc) {
   const p = E.previewCardImpact(c, card, enemy);
-  const inc = E.previewIncomingDamage(c);
   let s = 0;
   for (const t of p.targets) {
     const e = c.enemies.find((x) => x.uid === t.uid);
@@ -46,11 +45,12 @@ function fight(run, stage) {
         const i = run.potions.findIndex((p) => p !== 'ruby_potion' || run.hp < run.maxHp - 24);
         if (i >= 0) { E.usePotion(c, i); continue; }
       }
+      const inc = E.previewIncomingDamage(c);
       let best = null;
       for (const card of c.hand) {
         if (card.cost > c.player.energy) continue;
         for (const e of card.target === 'enemy' ? c.enemies.filter((x) => x.hp > 0) : [null]) {
-          const s = score(c, card, e);
+          const s = score(c, card, e, inc);
           if (s > 0.5 && (!best || s > best.s)) best = { s, card, e };
         }
       }

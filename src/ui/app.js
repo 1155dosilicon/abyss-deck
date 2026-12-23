@@ -78,10 +78,10 @@ function montarHerois() {
 
 // ---------- Descida ----------
 
-function novaRun() {
+function novaRun(seed = null) {
   sound.play('cardSnap');
   saveStats({ runs: loadStats().runs + 1 });
-  state.run = createRun(state.selectedHeroId, 0, state.difficulty);
+  state.run = createRun(state.selectedHeroId, 0, state.difficulty, typeof seed === 'number' && Number.isFinite(seed) ? seed : null);
   state.run.mapState = generateRunMap(state.run.mapSeed);
   saveActiveRun(state.run);
   abrirMapa();
@@ -363,11 +363,36 @@ montarHerois();
 desenharOpcoes();
 abrirTitulo();
 
-// Atalho de teste: ?fase=7&hero=guardian começa direto na fase 7, com o baralho inicial.
+// Gancho de introspecção para testes automatizados e agentes (somente leitura + cena).
+window.__abyss = {
+  state,
+  snapshot: () => ({
+    screen: document.querySelector('.tela.ativa')?.id || null,
+    modal: modalAberto()?.id || null,
+    heroId: state.run?.heroId || state.selectedHeroId,
+    floor: state.run?.floor || 0,
+    hp: state.run?.hp ?? null,
+    gold: state.run?.gold ?? null,
+    combat: state.combat ? {
+      turn: state.combat.turn,
+      phase: state.combat.phase,
+      seed: state.combat.seed,
+      energy: state.combat.player.energy,
+      hand: state.combat.hand.map((c) => ({ uid: c.uid, id: c.id, cost: c.cost })),
+      enemies: state.combat.enemies.map((e) => ({ uid: e.uid, id: e.id, hp: e.hp, posture: e.posture, broken: e.broken })),
+      actionLog: state.combat.actionLog,
+    } : null,
+  }),
+};
+
+// Atalho de teste: ?fase=7&hero=guardian&seed=42&elite=1 começa direto na fase, de forma determinística.
 const params = new URLSearchParams(window.location.search);
 if (params.has('fase')) {
   if (HERO_MAP[params.get('hero')]) state.selectedHeroId = params.get('hero');
-  novaRun();
-  const no = getNodeById(state.run.mapState, `f${params.get('fase')}`);
+  if (DIFFICULTY_MAP[params.get('diff')]) state.difficulty = params.get('diff');
+  const seed = params.has('seed') ? Number(params.get('seed')) : null;
+  novaRun(Number.isFinite(seed) ? seed : null);
+  const idNo = `f${params.get('fase')}${params.get('elite') === '1' ? 'e' : ''}`;
+  const no = getNodeById(state.run.mapState, idNo) || getNodeById(state.run.mapState, `f${params.get('fase')}`);
   if (no) escolherNo(no);
 }

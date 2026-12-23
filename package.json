@@ -1,6 +1,6 @@
 {
   "name": "abyss-deck",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "main": "electron/main.cjs",
   "desktopName": "abyss-deck.desktop",
@@ -15,13 +15,17 @@
   "scripts": {
     "start": "electron .",
     "start:web": "python jogar.py",
+    "check": "node scripts/agent-cli.mjs validate",
+    "agent": "node scripts/agent-cli.mjs",
     "test": "node tests/engine.test.mjs",
+    "smoke": "electron . --smoke-test",
     "balance": "node tests/balance.mjs",
     "build:linux": "electron-builder --linux",
     "build:win": "electron-builder --win",
     "build:all": "electron-builder --linux --win",
     "install:linux": "bash scripts/install-linux.sh",
-    "uninstall:linux": "bash scripts/uninstall-linux.sh"
+    "uninstall:linux": "bash scripts/uninstall-linux.sh",
+    "install:win": "powershell -ExecutionPolicy Bypass -File scripts/install-win.ps1"
   },
   "build": {
     "appId": "com.abyssdeck.game",

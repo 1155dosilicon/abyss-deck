@@ -1,13 +1,13 @@
 // Janelas entre as fases: recompensa, tesouro, fogueira, mercador, eventos e fim de jogo.
 
-import { CARDS, instantiateCard } from '../data/cards.js';
+import { instantiateCard } from '../data/cards.js';
 import { DIFFICULTY_MAP } from '../data/difficulty.js';
-import { SHRINE_EVENTS } from '../data/events.js';
 import { POTIONS, POTION_MAP } from '../data/potions.js';
 import { RELICS, RELIC_MAP } from '../data/relics.js';
 import { TOTAL_FASES } from '../data/stages.js';
 import { sound } from '../engine/audio.js';
 import { CURA_FOGUEIRA, generateRewards, generateShopInventory, usefulEdition } from '../engine/combat.js';
+import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from '../engine/events.js';
 import { rngDaSala } from '../engine/mapgen.js';
 import { clearSavedRun, saveActiveRun } from '../engine/storage.js';
 import { renderCardEl } from './carta.js';
@@ -271,159 +271,32 @@ export function abrirLoja(aoFim) {
 
 export function abrirEvento(aoFim) {
   const r = state.run;
-  let restantes = SHRINE_EVENTS.filter((x) => !(r.seenEvents || []).includes(x.id));
-  if (!restantes.length) {
-    r.seenEvents = [];
-    restantes = SHRINE_EVENTS;
-  }
-  const ev = restantes[Math.floor(rngDaSala(r.mapState)() * restantes.length)];
+  const rng = rngDaSala(r.mapState);
+  const ev = pickRoomEvent(r, rng);
 
-  const fim = (som, titulo, texto) => {
+  const fim = ({ sound: som, title, text }) => {
     sound.play(som);
     r.seenEvents = [...(r.seenEvents || []), ev.id];
     nav.sairDaSala();
-    janela(`${cabeca(ev.icon, titulo)}<p class="historia">${texto}</p><footer><button class="botao forte" id="ev-sair">Continuar</button></footer>`);
+    janela(`${cabeca(ev.icon, title)}<p class="historia">${text}</p><footer><button class="botao forte" id="ev-sair">Continuar</button></footer>`);
     $('ev-sair').addEventListener('click', () => sair(aoFim));
   };
-  const perder = (hp) => { r.hp = Math.max(1, r.hp - hp); };
-  const curar = (hp) => { r.hp = Math.min(r.maxHp, r.hp + hp); };
-  const ganharReliquia = () => {
-    const novas = reliquiasNovas();
-    if (!novas.length) return null;
-    const rel = sorteia(novas);
-    r.relics.push(rel.id);
-    return rel;
-  };
-  const ficha = (rel) => `<b>${rel.name}</b>. ${rel.desc}`;
-  const cartaDoHeroi = (upgraded, edition) => {
-    const c = sorteia(CARDS.filter((x) => x.hero === r.heroId && x.rarity !== 'starter' && usefulEdition(x, edition) === edition));
-    return instantiateCard(c.id, upgraded, r.uidCounter, edition);
-  };
-  const escolher = (cartas, aoPegar) => {
-    sound.play('click');
-    gradeDeCartas($('ev-cartas'), cartas, aoPegar);
-    $('ev-cartas').scrollIntoView({ block: 'start' });
-  };
-
-  const acoes = {
-    sacrificeForRelic() {
-      perder(12);
-      const rel = ganharReliquia();
-      if (!rel) r.gold += 60;
-      fim('ult', 'A pedra bebeu', rel ? `Você perdeu 12 HP e ganhou ${ficha(rel)}` : 'Você perdeu 12 HP. Não havia relíquia nova: ficou com 60 de ouro.');
-    },
-    freeRemoveCard() {
-      escolher(r.deck, (c) => {
-        r.deck = r.deck.filter((x) => x.uid !== c.uid);
-        fim('fire', 'Virou fumaça', `<b>${c.name}</b> saiu do seu baralho.`);
-      });
-    },
-    upgradeTwoRandom() {
-      r.gold -= 30;
-      const nomes = [];
-      for (let i = 0; i < 2 && aprimoraveis().length; i++) {
-        const c = sorteia(aprimoraveis());
-        const nova = copiaDe(c, { upgraded: true });
-        trocar(c, nova);
-        nomes.push(nova.name);
-      }
-      fim('buff', 'Aço temperado', nomes.length ? `O ferreiro melhorou <b>${nomes.join('</b> e <b>')}</b>.` : 'Não havia o que melhorar. Ele ficou com o ouro mesmo assim.');
-    },
-    potionAndHeal() {
-      const p = sorteia(POTIONS);
-      const cabe = temEspacoPocao();
-      if (cabe) r.potions.push(p.id);
-      curar(10);
-      fim('potion', 'Ainda está quente', cabe ? `Você recuperou 10 HP e guardou <b>${p.name}</b>.` : 'Você recuperou 10 HP. O frasco não coube no cinto.');
-    },
-    gainMaxHp8() {
-      r.maxHp += 8;
-      r.hp += 8;
-      fim('heal', 'Mais resistente', 'Seu HP máximo subiu 8.');
-    },
-    heal50AndLimit() {
-      const h = Math.min(r.maxHp - r.hp, Math.round(r.maxHp * 0.5));
-      curar(h);
-      r.nextCombatLimitBonus = (r.nextCombatLimitBonus || 0) + 35;
-      fim('heal', 'Água limpa', `Você recuperou ${h} HP. O próximo combate começa com +35 de Limite.`);
-    },
-    sacrificeForRareCard() {
-      perder(8);
-      const c = sorteia(CARDS.filter((x) => (x.rarity === 'rare' || x.rarity === 'legendary') && (x.hero === 'any' || x.hero === r.heroId)));
-      const nova = instantiateCard(c.id, true, r.uidCounter, 'polychrome');
-      r.deck.push(nova);
-      fim('ult', 'Algo olhou de volta', `Você perdeu 8 HP e aprendeu <b>${nova.name}</b>, em edição Prismática.`);
-    },
-    gamble() {
-      const ganhou = Math.random() < 0.5;
-      r.gold += ganhou ? 110 : -40;
-      fim(ganhou ? 'gold' : 'error', ganhou ? 'Sorte sua' : 'Azar seu', ganhou ? 'Ele paga 110 de ouro, reclamando.' : 'O esqueleto recolhe seus 40 de ouro e ri sem pulmões.');
-    },
-    gambleBlood() {
-      const rel = Math.random() < 0.5 ? ganharReliquia() : null;
-      if (!rel) perder(16);
-      fim(rel ? 'buff' : 'enemyHit', rel ? 'Aposta paga' : 'Aposta cobrada', rel ? `Você ganhou ${ficha(rel)}` : 'Você perdeu 16 HP.');
-    },
-    duplicateCard() {
-      escolher(r.deck, (c) => {
-        perder(7);
-        r.deck.push(copiaDe(c));
-        fim('ult', 'Duas iguais', `Você perdeu 7 HP e agora tem mais uma <b>${c.name}</b>.`);
-      });
-    },
-    transformCard() {
-      escolher(r.deck, (c) => {
-        const nova = cartaDoHeroi(true, 'base');
-        trocar(c, nova);
-        fim('ult', 'Troca feita', `<b>${c.name}</b> virou <b>${nova.name}</b>.`);
-      });
-    },
-    demonPact() {
-      r.maxHp -= 10;
-      r.hp = Math.min(r.hp, r.maxHp);
-      r.gold += 60;
-      const rel = ganharReliquia();
-      fim('ult', 'Um elo a menos', `Seu HP máximo caiu 10. Você ganhou 60 de ouro${rel ? ` e ${ficha(rel)}` : '.'}`);
-    },
-    limit60() {
-      r.nextCombatLimitBonus = (r.nextCombatLimitBonus || 0) + 60;
-      fim('buff', 'Força emprestada', 'O próximo combate começa com +60 de Limite.');
-    },
-    heal20() {
-      curar(20);
-      fim('heal', 'Correntes firmes', 'Você descansou de costas para ele e recuperou 20 HP.');
-    },
-    upgradeChosen() {
-      if (!aprimoraveis().length) {
-        fim('click', 'Nada de novo', 'Suas cartas já estão todas aprimoradas.');
-        return;
-      }
-      escolher(aprimoraveis(), (c) => {
-        const nova = copiaDe(c, { upgraded: true });
-        trocar(c, nova);
-        fim('buff', 'Lição aprendida', `Agora você tem <b>${nova.name}</b>.`);
-      });
-    },
-    gainHoloCard() {
-      const nova = cartaDoHeroi(false, 'holo');
-      r.deck.push(nova);
-      fim('cardSnap', 'Página arrancada', `Você aprendeu <b>${nova.name}</b>, em edição Holográfica.`);
-    },
-  };
-  const hpMinimo = { sacrificeForRelic: 13, sacrificeForRareCard: 9 };
 
   janela(`${cabeca(ev.icon, ev.title)}<p class="historia">${ev.text}</p><div class="opcoes" id="ev-opcoes"></div><div id="ev-cartas"></div>`);
   ev.choices.forEach((ch) => {
     const b = document.createElement('button');
     b.className = `opcao ${ch.risk ? 'risco' : ''}`;
-    b.disabled = (ch.costGold && r.gold < ch.costGold) || (ch.costHp && r.hp <= ch.costHp) || r.hp <= (hpMinimo[ch.action] || 0) || (ch.action === 'demonPact' && r.maxHp <= 30);
+    b.disabled = !canChooseEvent(r, ch);
     b.innerHTML = `<strong>${ch.label}</strong><span>${ch.desc}</span>`;
     b.addEventListener('click', () => {
-      const ouro = /^gainGold(\d+)$/.exec(ch.action);
-      if (ouro) {
-        r.gold += Number(ouro[1]);
-        fim('gold', 'Melhor que nada', `Você saiu com ${ouro[1]} de ouro.`);
-      } else acoes[ch.action]();
+      const pool = eventCardPool(r, ch.action);
+      if (pool) {
+        sound.play('click');
+        gradeDeCartas($('ev-cartas'), pool, (c) => fim(resolveEventChoice(r, ch.action, { cardUid: c.uid, rng })));
+        $('ev-cartas').scrollIntoView({ block: 'start' });
+      } else {
+        fim(resolveEventChoice(r, ch.action, { rng }));
+      }
     });
     $('ev-opcoes').appendChild(b);
   });

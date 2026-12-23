@@ -68,33 +68,37 @@ npm run build:linux   # .AppImage e .tar.gz
 npm run build:win     # .exe portátil e .zip
 ```
 
-No Linux, `npm run install:linux` cria o atalho no menu e `npm run uninstall:linux` remove, mantendo os saves.
+No Linux, `npm run install:linux` cria o atalho no menu e `npm run uninstall:linux` remove, mantendo os saves. No Windows, `npm run install:win` instala em `%LOCALAPPDATA%\Programs\Abyss Deck` com atalho no Menu Iniciar e na Área de Trabalho.
 
 ## Por dentro
 
-JavaScript puro em módulos, sem etapa de build.
+JavaScript puro em módulos, sem etapa de build. O motor roda 100% headless, com PRNG determinístico, replay por `seed + actionLog` e CLI JSON para agentes de IA (veja [AGENTS.md](AGENTS.md)).
 
 ```text
 src/data/     heróis, cartas, inimigos, relíquias, poções, eventos e as 10 fases
-src/engine/   combate, mapa, som e save
+src/engine/   combate, efeitos, status, inimigos, eventos, recompensas, mapa, rng, validador, som e save
 src/ui/       telas, cartas, ícones e efeitos
 assets/       sprites, cenários, fontes e sons prontos para o jogo
 arte/         imagens originais e os scripts que geram os sprites e as fontes
 electron/     janela do app
+scripts/      CLI headless para agentes e scripts de instalação
 tests/        testes do motor e um bot que mede o equilíbrio
 ```
 
 Toda a arte fica numa grade só: um pixel do desenho é uma unidade da tela (`src/ui/tela.js`).
 
 ```bash
-npm test                               # testes do motor e do mapa
+npm run check                          # valida catálogo, registros e arquivos de arte
+npm test                               # testes do motor, replay, eventos e mapa
+npm run smoke                          # smoke test da janela Electron
+npm run agent -- balance --runs=200    # balanceamento determinístico em JSON
 node tests/balance.mjs todos 400 hard  # o bot joga 400 partidas com cada herói
 python arte/ferramentas/fontes.py      # refaz as fontes
 python arte/ferramentas/pixelar.py     # refaz sprites e cenários (precisa de numpy e ImageMagick)
 python arte/ferramentas/sons.py <pasta>  # refaz assets/som a partir dos pacotes
 ```
 
-Para testar uma fase direto: `index.html?fase=7&hero=guardian`.
+Para testar uma fase direto: `index.html?fase=7&hero=guardian&seed=42` (ou `npx electron . --janela --fase=7 --hero=guardian --seed=42`).
 
 ## Licença
 

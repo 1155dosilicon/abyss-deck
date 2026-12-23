@@ -1,7 +1,11 @@
 // Teste automatizado completo do motor puro — Abyss Deck
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CARDS, CARD_MAP, instantiateCard } from '../src/data/cards.js';
 import { ENEMY_MAP } from '../src/data/enemies.js';
+import { SHRINE_EVENTS } from '../src/data/events.js';
 import { HEROES } from '../src/data/heroes.js';
 import { POTIONS, POTION_MAP } from '../src/data/potions.js';
 import { RELICS } from '../src/data/relics.js';
@@ -16,10 +20,17 @@ import {
   playCard,
   previewCardImpact,
   previewIncomingDamage,
+  replayCombat,
+  snapshotCombat,
   startCombat,
   usePotion,
 } from '../src/engine/combat.js';
+import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from '../src/engine/events.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds, rngDaSala } from '../src/engine/mapgen.js';
+import { createRng } from '../src/engine/rng.js';
+import { validateCatalog } from '../src/engine/validate.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // 1. A run tem exatamente 10 fases, com chefes na 4, 7 e 10
 assert.equal(FASES.length, 10, 'A run precisa ter 10 fases');
@@ -328,6 +339,51 @@ for (const h of HEROES) {
   mapa.currentNodeId = 'p2_0';
   const estoque = () => generateShopInventory(createRun('arcanist', 0), 2, rngDaSala(mapa)).cards.map((x) => x.card.id + x.price);
   assert.deepEqual(estoque(), estoque());
+}
+
+// 14. Validação completa do catálogo, ícones, artes e arquivos em disco
+{
+  const report = validateCatalog({ fileExists: (rel) => fs.existsSync(path.join(ROOT, rel)) });
+  assert.equal(report.ok, true, `Erros no catálogo:\n${report.errors.join('\n')}`);
+}
+
+// 15. Combate 100% determinístico e replay reproduzível via seed + actionLog
+{
+  const run1 = createRun('swordsman', 4, 'normal', 2026);
+  const stage = buildStage(4, { sorteio: 0.25 });
+  const c1 = startCombat(run1, stage, { seed: 9001 });
+  for (let t = 0; t < 3 && c1.phase === 'player'; t++) {
+    while (c1.phase === 'player') {
+      const card = c1.hand.find((x) => x.cost <= c1.player.energy);
+      if (!card) break;
+      playCard(c1, card.uid, c1.enemies[0].uid);
+    }
+    if (c1.phase === 'player') endPlayerTurn(c1);
+  }
+  const run2 = createRun('swordsman', 4, 'normal', 2026);
+  const { combat: c2 } = replayCombat(run2, stage, c1.actionLog, 9001);
+  assert.deepEqual(snapshotCombat(c2), snapshotCombat(c1), 'Replay precisa reproduzir o estado exato');
+  assert.deepEqual(c2.hand.map((c) => c.uid), c1.hand.map((c) => c.uid), 'Replay precisa comprar exatamente a mesma mão');
+}
+
+// 16. Motor puro de eventos (todas as escolhas resolvem sem DOM)
+{
+  const rng = createRng(123);
+  const runEv = createRun('arcanist', 2, 'normal', 123);
+  runEv.gold = 200;
+  const picked = pickRoomEvent(runEv, rng);
+  assert.ok(SHRINE_EVENTS.some((e) => e.id === picked.id));
+  for (const ev of SHRINE_EVENTS) {
+    for (const ch of ev.choices) {
+      const r = createRun('arcanist', 2, 'normal', 123);
+      r.gold = 200;
+      assert.equal(canChooseEvent(r, ch), true, `Escolha deveria estar habilitada: ${ev.id}/${ch.action}`);
+      const pool = eventCardPool(r, ch.action);
+      const res = resolveEventChoice(r, ch.action, { cardUid: pool?.[0]?.uid, rng: createRng(7) });
+      assert.equal(res.ok, true, `Falha em evento ${ev.id}/${ch.action}: ${res.reason}`);
+      assert.ok(res.title && res.text && res.sound);
+    }
+  }
 }
 
 console.log('Todos os testes passaram.');

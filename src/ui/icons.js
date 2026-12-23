@@ -107,3 +107,5 @@ export function uiIcon(nome, cls = '') {
   const { w, h, corpo } = cache.get(nome);
   return `<svg class="ico ${cls}" style="--iw:${w};--ih:${h}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${corpo}</svg>`;
 }
+
+export const TEM_ICONE = (nome) => Boolean(DESENHOS[nome]);

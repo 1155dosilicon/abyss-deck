@@ -5,14 +5,7 @@
 // Cada passo do mapa é uma lista de nós; do nó atual dá para ir a qualquer nó do passo seguinte.
 
 import { FASES, buildStage } from '../data/stages.js';
-
-function makeRng(seed) {
-  let s = (seed >>> 0) || 1337;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+import { createRng } from './rng.js';
 
 /** Paradas oferecidas depois da fase n. */
 function paradasDepoisDe(n, rng) {
@@ -25,7 +18,7 @@ function paradasDepoisDe(n, rng) {
 }
 
 export function generateRunMap(seed = Date.now()) {
-  const rng = makeRng(seed);
+  const rng = createRng(seed);
   for (let i = 0; i < 3; i++) rng();
   const steps = [];
   for (const fase of FASES) {
@@ -53,7 +46,7 @@ export function getReachableNodeIds(map) {
 
 /** Sorteio fixo da sala atual: sair e voltar encontra a mesma loja e o mesmo evento. */
 export function rngDaSala(map) {
-  const rng = makeRng([...`${map.currentNodeId}`].reduce((a, ch) => a * 31 + ch.charCodeAt(0), map.seed));
+  const rng = createRng([...`${map.currentNodeId}`].reduce((a, ch) => a * 31 + ch.charCodeAt(0), map.seed));
   for (let i = 0; i < 3; i++) rng();
   return rng;
 }

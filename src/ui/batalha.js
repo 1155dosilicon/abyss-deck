@@ -10,6 +10,7 @@ import {
   snapshotCombat, startCombat, usePotion,
 } from '../engine/combat.js';
 import { TOTAL_FASES } from '../data/stages.js';
+import { STATUS_DEFS } from '../engine/status.js';
 import { loadSettings, loadStats, saveStats } from '../engine/storage.js';
 import { formatCardDesc, renderCardEl } from './carta.js';
 import { dicaAcima, esconderDica } from './dica.js';
@@ -19,18 +20,7 @@ import { canvasFx } from './fx-canvas.js';
 import { uiIcon } from './icons.js';
 import { pixelar, u } from './tela.js';
 
-const STATUS_META = {
-  strength: { icon: 'strength', label: 'Força', desc: 'Soma +1 de dano por acúmulo a cada golpe.', pos: true },
-  vulnerable: { icon: 'vulnerable', label: 'Vulnerável', desc: 'Recebe 50% mais dano.' },
-  weak: { icon: 'weak', label: 'Fraqueza', desc: 'Causa 25% menos dano.' },
-  burn: { icon: 'burn', label: 'Queimadura', desc: 'Causa dano de fogo por turno e cai 1 por turno.' },
-  bleed: { icon: 'bleed', label: 'Sangramento', desc: 'Causa dano por turno e cai 1 por turno.' },
-  plated: { icon: 'plated', label: 'Armadura', desc: 'Ganha Escudo no fim de cada turno.', pos: true },
-  thorns: { icon: 'thorns', label: 'Espinhos', desc: 'Devolve dano a quem ataca.', pos: true },
-  fortify: { icon: 'fortify', label: 'Bastião', desc: 'O Escudo não some no próximo turno.', pos: true },
-  comboMaster: { icon: 'comboMaster', label: 'Tigre', desc: 'A cada 3 ataques no turno: +1 Mana e +1 Força.', pos: true },
-  arcaneFlow: { icon: 'arcaneFlow', label: 'Fluxo', desc: 'No início de cada turno: +1 carta e +10 Limite.', pos: true },
-};
+const STATUS_META = STATUS_DEFS;
 
 let aoVencer = null;
 let aoPerder = null;
