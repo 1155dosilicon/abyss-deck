@@ -9,6 +9,7 @@ import {
   activateLimitBreak, computeDamageBreakdown, endPlayerTurn, estimateEnemyDamage, playCard, previewCardImpact, previewIncomingDamage,
   snapshotCombat, startCombat, usePotion,
 } from '../engine/combat.js';
+import { TOTAL_FASES } from '../data/stages.js';
 import { loadSettings, loadStats, saveStats } from '../engine/storage.js';
 import { formatCardDesc, renderCardEl } from './carta.js';
 import { dicaAcima, esconderDica } from './dica.js';
@@ -54,7 +55,8 @@ export function iniciarBatalha(stage, { venceu, perdeu }) {
   montarCombatentes();
   showScreen('battle-screen');
   renderBattle();
-  sound.play('cardDraw');
+  sound.play('shuffle');
+  sound.tema(stage.type !== 'boss' ? 'luta' : stage.floor === TOTAL_FASES ? 'final' : 'chefe');
   mostrarFaixa(c.stage.name, c.stage.intro, 'longa');
   setTimeout(() => {
     const falante = c.enemies.find((e) => e.quotes.length && e.hp > 0);
@@ -500,7 +502,7 @@ function usarPocao(i) {
 export function usarLimite() {
   executar(async (c) => {
     if (state.run.limit < state.run.maxLimit) return;
-    sound.play('ult');
+    sound.play('limit');
     triggerLimitCutIn(c.hero);
     await new Promise((ok) => setTimeout(ok, 780)); // a faixa tem duração fixa
     if (state.combat !== c) return;
@@ -570,6 +572,9 @@ async function animarEventos(eventos, fxPadrao, turnoInimigo) {
         await sleep(turnoInimigo ? 160 : forte ? 170 : 110);
         break;
       }
+      case 'enemyKilled':
+        sound.play('enemyDie');
+        break;
       case 'postureHit':
         sound.play('lightning', combo++);
         spawnElementFx(alvo, 'lightning');

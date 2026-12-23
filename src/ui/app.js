@@ -32,6 +32,7 @@ function abrirTitulo() {
   state.actionQueue = [];
   desenharTitulo();
   showScreen('title-screen');
+  sound.tema('mapa');
 }
 
 function desenharTitulo() {
@@ -139,6 +140,7 @@ function aoVencerFase(stage) {
     return;
   }
   sound.play('victory');
+  sound.tema('mapa');
   if (stage.type === 'boss') run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * CURA_CHEFE));
   abrirRecompensa(stage, voltarAoMapa);
 }
@@ -228,6 +230,7 @@ function abrirMapa(soOlhar = false) {
     nos.appendChild(b);
   }
   showScreen('map-screen');
+  if (!soOlhar) sound.tema('mapa');
 }
 
 function alternarMapa() {
@@ -303,10 +306,23 @@ clique('btn-dificuldade', () => {
   desenharTitulo();
 });
 document.querySelectorAll('[data-op="som"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ muted: sound.toggleMute() }); sound.play('click'); desenharOpcoes(); }));
-document.querySelectorAll('[data-op="musica"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ musicEnabled: sound.toggleMusic() }); desenharOpcoes(); }));
+document.querySelectorAll('[data-op="musica"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ musica: sound.toggleMusic() }); desenharOpcoes(); }));
 clique('op-velocidade', () => { state.fastMode = !state.fastMode; saveSettings({ fastMode: state.fastMode }); desenharOpcoes(); });
 clique('op-registro', abrirRegistro);
 clique('op-menu', sairParaMenu);
+// No app a janela já abre em tela cheia e não tem X; no navegador é o contrário.
+const noApp = window.location.protocol === 'app:';
+document.querySelectorAll('[data-op="sair"]').forEach((b) => { b.hidden = !noApp; b.addEventListener('click', () => window.close()); });
+document.querySelectorAll('[data-op="tela"]').forEach((b) => {
+  b.hidden = noApp || !document.fullscreenEnabled;
+  b.addEventListener('click', () => {
+    sound.play('click');
+    (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+  });
+});
+document.addEventListener('fullscreenchange', () => {
+  document.querySelectorAll('[data-op="tela"]').forEach((b) => { b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; });
+});
 document.querySelectorAll('[data-opcoes]').forEach((b) => b.addEventListener('click', () => { sound.play('click'); abrirOpcoes(); }));
 document.querySelectorAll('[data-fecha]').forEach((b) => b.addEventListener('click', () => { sound.play('click'); closeModal(b.dataset.fecha); }));
 document.querySelectorAll('.modal.solto').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); }));
@@ -340,6 +356,7 @@ window.addEventListener('keydown', (e) => {
 // Sem isto, voltar do mapa para a batalha repetiria a última faixa.
 ['faixa', 'corte-limite'].forEach((id) => $(id).addEventListener('animationend', (e) => { if (e.target.id === id) e.target.classList.remove('mostra'); }));
 canvasFx.init();
+sound.iniciar();
 document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = uiIcon(el.dataset.ico); });
 pixelar($('hero-sprite'));
 montarHerois();

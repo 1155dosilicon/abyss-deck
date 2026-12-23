@@ -83,7 +83,7 @@ function registerAppProtocol() {
 }
 
 function createMainWindow() {
-  const startFullscreen = process.argv.includes('--fullscreen');
+  const startFullscreen = !process.argv.includes('--janela');
   const iconPath = path.join(APP_ROOT, 'build', 'icon.png');
 
   const win = new BrowserWindow({

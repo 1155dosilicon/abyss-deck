@@ -44,7 +44,7 @@ O balão sobre o inimigo mostra o próximo golpe dele. Bata com o elemento da fr
 | Ver o baralho | `D` |
 | Ver o mapa | `M` |
 | Opções | `Esc` |
-| Tela cheia (app) | `F11` ou `Alt+Enter` |
+| Tela cheia ou janela (app) | `F11` ou `Alt+Enter` |
 
 ## Rodar
 
@@ -78,7 +78,7 @@ JavaScript puro em módulos, sem etapa de build.
 src/data/     heróis, cartas, inimigos, relíquias, poções, eventos e as 10 fases
 src/engine/   combate, mapa, som e save
 src/ui/       telas, cartas, ícones e efeitos
-assets/       sprites, cenários e fontes prontos para o jogo
+assets/       sprites, cenários, fontes e sons prontos para o jogo
 arte/         imagens originais e os scripts que geram os sprites e as fontes
 electron/     janela do app
 tests/        testes do motor e um bot que mede o equilíbrio
@@ -91,10 +91,11 @@ npm test                               # testes do motor e do mapa
 node tests/balance.mjs todos 400 hard  # o bot joga 400 partidas com cada herói
 python arte/ferramentas/fontes.py      # refaz as fontes
 python arte/ferramentas/pixelar.py     # refaz sprites e cenários (precisa de numpy e ImageMagick)
+python arte/ferramentas/sons.py <pasta>  # refaz assets/som a partir dos pacotes
 ```
 
 Para testar uma fase direto: `index.html?fase=7&hero=guardian`.
 
 ## Licença
 
-Código e fontes (Cripta e Abismo) sob [MIT](LICENSE). O app usa Electron e electron-builder, também MIT.
+Código e fontes (Cripta e Abismo) sob [MIT](LICENSE). Sons e músicas são CC0, com os [autores aqui](assets/som/CREDITOS.md). O app usa Electron e electron-builder, também MIT.
