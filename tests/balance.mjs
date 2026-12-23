@@ -1,13 +1,21 @@
-// Simulador de balanceamento: um bot guloso joga runs completas (10 fases).
-// Uso: node tests/balance.mjs [heroi] [runs]
+// Simulador de balanceamento: bots jogam runs completas (10 fases).
+// Uso: node tests/balance.mjs [heroi|todos] [runs] [adaptive|easy|normal|hard] [bom|casual|novato]
+// Na dificuldade adaptive cada jogador faz 8 descidas seguidas e o jogo aprende entre elas.
+// bom: lê a prévia e escolhe a melhor jogada. casual: erra bastante, mal usa Escudo e poção.
+// novato: joga cartas ao acaso até acabar a mana.
 import { CARDS, instantiateCard } from '../src/data/cards.js';
 import { RELICS } from '../src/data/relics.js';
+import { ajustarAposLuta, nivelAposRun } from '../src/engine/adapt.js';
 import * as E from '../src/engine/combat.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds } from '../src/engine/mapgen.js';
 
 const heroes = process.argv[2] && process.argv[2] !== 'todos' ? [process.argv[2]] : ['swordsman', 'arcanist', 'guardian'];
 const RUNS = Number(process.argv[3] || 200);
 const DIFF = process.argv[4] || 'normal';
+const NIVEL = process.argv[5] || 'bom';
+const { erro, medo } = { bom: { erro: 0, medo: 1 }, casual: { erro: 0.4, medo: 0.4 }, novato: { erro: 1, medo: 0 } }[NIVEL];
+const errou = () => Math.random() < erro;
+const SEGUIDAS = 8;
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const T = { enemyTurns: 0, stunned: 0 };
 
@@ -20,7 +28,7 @@ function score(c, card, enemy, inc) {
     if (t.willKill) s += 14;
     if (t.willBreak && !t.willKill) s += 12;
   }
-  s += Math.min(p.totalPlayerBlock, inc.unblockedDamage) * (c.run.hp < c.run.maxHp * 0.4 ? 1.8 : 1.15);
+  s += medo * Math.min(p.totalPlayerBlock, inc.unblockedDamage) * (c.run.hp < c.run.maxHp * 0.4 ? 1.8 : 1.15);
   s += p.totalPlayerHeal * 0.9;
   for (const f of card.effects) {
     if (f.kind === 'energy') s += 8 * f.amount;
@@ -41,7 +49,7 @@ function fight(run, stage) {
     let plays = 0;
     while (c.phase === 'player' && plays++ < 40) {
       if (run.limit >= run.maxLimit) { E.activateLimitBreak(c); continue; }
-      if (run.potions.length && (stage.type !== 'combat' || run.hp < run.maxHp * 0.35)) {
+      if (run.potions.length && (NIVEL === 'bom' ? stage.type !== 'combat' || run.hp < run.maxHp * 0.35 : run.hp < run.maxHp * 0.3)) {
         const i = run.potions.findIndex((p) => p !== 'ruby_potion' || run.hp < run.maxHp - 24);
         if (i >= 0) { E.usePotion(c, i); continue; }
       }
@@ -54,6 +62,10 @@ function fight(run, stage) {
           if (s > 0.5 && (!best || s > best.s)) best = { s, card, e };
         }
       }
+      if (best && errou()) {
+        const pode = c.hand.filter((x) => x.cost <= c.player.energy && x.type !== 'status');
+        best = pode.length ? { card: rnd(pode), e: rnd(c.enemies.filter((x) => x.hp > 0)) } : null;
+      }
       if (!best) break;
       E.playCard(c, best.card.uid, best.e?.uid);
     }
@@ -61,7 +73,7 @@ function fight(run, stage) {
     for (const e of c.enemies) if (e.hp > 0) { T.enemyTurns++; if (e.broken) T.stunned++; }
     E.endPlayerTurn(c);
   }
-  return { won: c.phase === 'won', turns: c.turn, stuck: guard >= 60 };
+  return { won: c.phase === 'won', turns: c.turn, stuck: guard >= 60, dano: c.stats.damageTaken };
 }
 
 for (const h of heroes) {
@@ -70,8 +82,14 @@ for (const h of heroes) {
   const turns = { combat: [], elite: [], boss: [] };
   let wins = 0; let stuck = 0; let hpFinal = 0; let baralho = 0;
   T.enemyTurns = 0; T.stunned = 0;
+  const porDescida = Array.from({ length: SEGUIDAS }, () => ({ n: 0, v: 0, nivel: 0 }));
+  let nivel = null;
   for (let r = 0; r < RUNS; r++) {
     const run = E.createRun(h, 0, DIFF);
+    const vez = porDescida[r % SEGUIDAS];
+    if (r % SEGUIDAS && nivel !== null) run.nivel = nivel;
+    vez.n++;
+    vez.nivel += run.nivel;
     const map = generateRunMap(run.mapSeed);
     let alive = true;
     const upgrade = () => {
@@ -85,8 +103,8 @@ for (const h of heroes) {
       // escolhas simples de jogador: fogueira se machucado, elite só com vida
       const hp = run.hp / run.maxHp;
       let node = rnd(nos);
-      if (hp < 0.55) node = nos.find((n) => n.type === 'rest') || node;
-      if (node.type === 'elite' && hp < 0.7) node = nos[0];
+      if (hp < 0.55 && !errou()) node = nos.find((n) => n.type === 'rest') || node;
+      if (node.type === 'elite' && hp < 0.7 && !errou()) node = nos[0];
       map.currentNodeId = node.id;
       run.floor = node.fase;
       if (node.kind === 'fase') {
@@ -96,12 +114,13 @@ for (const h of heroes) {
         turns[node.type].push(f.turns);
         if (f.stuck) stuck++;
         if (!f.won) { alive = false; const k = `${node.fase} ${stage.enemies.join('+')}`; died[k] = (died[k] || 0) + 1; break; }
+        ajustarAposLuta(run, stage, f.dano);
         const rw = E.generateRewards(run, stage);
         run.gold += rw.gold;
         if (rw.relic) run.relics.push(rw.relic.id);
         if (rw.potion && run.potions.length < 3) run.potions.push(rw.potion.id);
         const ordem = ['common', 'uncommon', 'rare', 'legendary'];
-        run.deck.push(rw.cards.sort((a, b) => ordem.indexOf(b.rarity) - ordem.indexOf(a.rarity))[0]);
+        run.deck.push(errou() ? rnd(rw.cards) : rw.cards.sort((a, b) => ordem.indexOf(b.rarity) - ordem.indexOf(a.rarity))[0]);
         if (node.type === 'boss') run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * E.CURA_CHEFE));
       } else if (node.type === 'rest') {
         if (hp < 0.65) run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * E.CURA_FOGUEIRA)); else upgrade();
@@ -113,10 +132,12 @@ for (const h of heroes) {
         if (run.gold >= s.removePrice) { run.gold -= s.removePrice; const i = run.deck.findIndex((c) => c.rarity === 'starter'); if (i >= 0) run.deck.splice(i, 1); }
       } else if (hp < 0.5) run.hp += Math.round(run.maxHp * 0.25); else upgrade();
     }
-    if (alive) { wins++; hpFinal += run.hp; baralho += run.deck.length; }
+    nivel = nivelAposRun(run, alive);
+    if (alive) { vez.v++; wins++; hpFinal += run.hp; baralho += run.deck.length; }
   }
   const avg = (a) => (a.reduce((x, y) => x + y, 0) / (a.length || 1)).toFixed(1);
   const pct = (n) => `${((n / RUNS) * 100).toFixed(0)}%`;
   console.log(`${h}: vence ${pct(wins)} | chega ${[4, 5, 7, 8, 10].map((n) => `F${n} ${pct(chegou[n])}`).join(' ')} | turnos comb ${avg(turns.combat)} elite ${avg(turns.elite)} chefe ${avg(turns.boss)} | atordoados ${((T.stunned / T.enemyTurns) * 100).toFixed(0)}% | HP final ${(hpFinal / (wins || 1)).toFixed(0)} | travadas ${stuck}`);
+  if (DIFF === 'adaptive') console.log(`   descida 1 a ${SEGUIDAS}: ${porDescida.map((d) => `${((d.v / d.n) * 100).toFixed(0)}% (nv ${(d.nivel / d.n).toFixed(1)})`).join('  ')}`);
   console.log('   mortes:', Object.entries(died).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k}:${v}`).join('  '));
 }

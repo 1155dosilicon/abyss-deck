@@ -13,6 +13,9 @@ Roguelike de cartas em pixel art. Você desce dez fases, monta o baralho no cami
     <td width="50%"><img src="docs/screenshots/map.png" alt="Mapa da descida" /></td>
     <td width="50%"><img src="docs/screenshots/combat.png" alt="Batalha" /></td>
   </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/reward.png" alt="Prêmio com uma carta lendária" /></td>
+  </tr>
 </table>
 
 ## A descida
@@ -20,7 +23,8 @@ Roguelike de cartas em pixel art. Você desce dez fases, monta o baralho no cami
 - **Dez fases, com fim.** Os chefes estão na 4, na 7 e na 10. Os encontros mudam a cada partida.
 - **Entre uma fase e outra, uma parada.** Você escolhe uma de duas: fogueira, mercador, baú ou encontro.
 - **Rota de elite** nas fases 3, 6 e 9: luta mais dura, relíquia garantida.
-- **Três dificuldades:** Aprendiz, Aventureiro e Abissal.
+- **Dificuldade sob medida:** o abismo afrouxa quando a descida dói e aperta quando fica fácil, só entre uma luta e outra. Quem prefere regra fixa tem Aprendiz, Aventureiro e Abissal.
+- **Cartas com raridade à vista:** molduras de metal, lendárias em chamas e edições que recolorem a própria ilustração.
 - A partida é salva sozinha. Se fechar no meio de uma luta, ela recomeça do início da fase.
 
 ## Heróis
@@ -92,7 +96,7 @@ npm run check                          # valida catálogo, registros e arquivos 
 npm test                               # testes do motor, replay, eventos e mapa
 npm run smoke                          # smoke test da janela Electron
 npm run agent -- balance --runs=200    # balanceamento determinístico em JSON
-node tests/balance.mjs todos 400 hard  # o bot joga 400 partidas com cada herói
+node tests/balance.mjs todos 400 adaptive casual  # 400 partidas por herói; perfis: bom, casual, novato
 python arte/ferramentas/fontes.py      # refaz as fontes
 python arte/ferramentas/pixelar.py     # refaz sprites e cenários (precisa de numpy e ImageMagick)
 python arte/ferramentas/sons.py <pasta>  # refaz assets/som a partir dos pacotes

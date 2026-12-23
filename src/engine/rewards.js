@@ -15,8 +15,9 @@ export function generateRewards(run, stage, rng = Math.random) {
   const weights = {
     common: 48,
     uncommon: 34,
-    rare: stage.type === 'boss' ? 40 : 16,
-    legendary: stage.type === 'boss' ? 20 : stage.floor >= 5 ? 7 : 2,
+    // Quanto mais prêmios sem rara, maior a chance da próxima.
+    rare: (stage.type === 'boss' ? 40 : 16) + (run.semRara || 0) * 10,
+    legendary: (stage.type === 'boss' ? 20 : stage.floor >= 5 ? 7 : 2) + (run.semRara || 0) * 4,
   };
 
   const picks = [];
@@ -46,6 +47,8 @@ export function generateRewards(run, stage, rng = Math.random) {
     picks.push(instantiateCard(chosen.id, upgraded, run.uidCounter, usefulEdition(chosen, edition)));
   }
 
+  run.semRara = picks.some((c) => c.rarity === 'rare' || c.rarity === 'legendary') ? 0 : (run.semRara || 0) + 1;
+
   let relic = null;
   const wantRelic = stage.type === 'boss' || stage.type === 'elite' || (stage.floor >= 2 && rng() < 0.08);
   if (wantRelic) {
@@ -57,7 +60,7 @@ export function generateRewards(run, stage, rng = Math.random) {
 
   let potion = null;
   const hasBeltRoom = (run.potions || []).length < (run.maxPotions || 3);
-  const wantPotion = hasBeltRoom && (stage.type === 'boss' || stage.type === 'elite' || rng() < 0.48);
+  const wantPotion = hasBeltRoom && (stage.type === 'boss' || stage.type === 'elite' || rng() < (run.hp < run.maxHp * 0.35 ? 0.85 : 0.48));
   if (wantPotion) {
     potion = POTIONS[Math.floor(rng() * POTIONS.length)];
   }

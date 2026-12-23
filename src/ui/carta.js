@@ -3,7 +3,7 @@
 import { EDITION_META, ELEMENT_META, RARITY_META } from '../data/cards.js';
 import { sound } from '../engine/audio.js';
 import { blockWithEdition, estimateCardDamage } from '../engine/combat.js';
-import { getCardArtUrl } from './card-art.js';
+import { vestirCarta } from './brilho.js';
 import { termosDe } from './dica.js';
 import { uiIcon } from './icons.js';
 
@@ -33,18 +33,19 @@ export function renderCardEl(card, { playable = true, combat = null, alvo = null
   const rar = RARITY_META[card.rarity] || RARITY_META.common;
   const ed = EDITION_META[card.edition || 'base'] || EDITION_META.base;
   const div = document.createElement('div');
-  div.className = `carta tipo-${card.type} ed-${ed.id} ${playable ? '' : 'apagada'}`;
+  div.className = `carta tipo-${card.type} ed-${ed.id} rar-${card.rarity} ${playable ? '' : 'apagada'}`;
   div.dataset.uid = card.uid || card.id;
   div.innerHTML = `
     <div class="carta-nome ${card.name.length > 15 ? 'longo' : ''}">${card.name}</div>
     <div class="carta-arte">
-      <img src="${getCardArtUrl(card.art)}" alt="" draggable="false">
       <span class="carta-custo">${card.cost}</span>
       <span class="carta-elemento">${uiIcon(el.icon)}</span>
     </div>
     <div class="carta-texto"><span>${formatCardDesc(card, combat, alvo)}</span></div>
-    <div class="carta-pe"><i style="--cor:${rar.color}"></i>${ed.label ? `<span>${ed.label}</span>` : ''}</div>
+    <div class="carta-pe"><span style="color:${ed.label ? '#f4ead0' : rar.color}">${ed.label || (card.rarity === 'starter' ? '' : rar.label)}</span></div>
     ${tecla ? `<kbd>${tecla}</kbd>` : ''}`;
+
+  vestirCarta(div, card, combat ? 126 : 128);
 
   const termos = termosDe(`${ed.label} ${card.desc} ${card.exhaust ? 'Esgota' : ''} ${card.type === 'power' ? 'Poder' : ''}`);
   div.dataset.termos = termos.join('|');

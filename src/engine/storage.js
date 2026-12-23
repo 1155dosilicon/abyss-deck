@@ -16,7 +16,8 @@ const DEFAULT_SETTINGS = {
   muted: false,
   musica: true,
   fastMode: false,
-  difficulty: 'normal',
+  modo: null, // dificuldade escolhida; null = Sob medida
+  nivel: null, // ajuste aprendido da dificuldade Sob medida
   tutorialDone: false,
 };
 
@@ -52,6 +53,8 @@ export function saveActiveRun(run) {
     const payload = {
       heroId: run.heroId,
       difficulty: run.difficulty || 'normal',
+      nivel: run.nivel,
+      semRara: run.semRara || 0,
       pendingNodeId: run.pendingNodeId || null,
       seenEvents: run.seenEvents || [],
       premio: run.premio || null,

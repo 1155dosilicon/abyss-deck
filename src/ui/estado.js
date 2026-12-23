@@ -11,7 +11,8 @@ sound.setMusic(ajustes.musica);
 
 export const state = {
   selectedHeroId: 'swordsman',
-  difficulty: DIFFICULTY_MAP[ajustes.difficulty] ? ajustes.difficulty : 'normal',
+  // Quem tinha escolhido Aprendiz ou Abissal antes da Sob medida continua com a escolha.
+  difficulty: DIFFICULTY_MAP[ajustes.modo] ? ajustes.modo : ['easy', 'hard'].includes(ajustes.difficulty) ? ajustes.difficulty : 'adaptive',
   fastMode: Boolean(ajustes.fastMode),
   run: null,
   combat: null,

@@ -3,6 +3,7 @@
 
 import { EDITION_META, instantiateCard } from '../data/cards.js';
 import { DIFFICULTY_MAP } from '../data/difficulty.js';
+import { NIVEL_INICIAL, escalaDaRun } from './adapt.js';
 import { HERO_MAP } from '../data/heroes.js';
 import { POTION_MAP } from '../data/potions.js';
 import { buildStage } from '../data/stages.js';
@@ -84,6 +85,7 @@ export function createRun(heroId = 'swordsman', startFloor = 0, difficulty = 'no
   return {
     heroId: hero.id,
     difficulty: DIFFICULTY_MAP[difficulty] ? difficulty : 'normal',
+    nivel: NIVEL_INICIAL, // só usado na dificuldade Sob medida (engine/adapt.js)
     pendingNodeId: null,
     seenEvents: [],
     floor: Math.max(0, Math.floor(startFloor)),
@@ -174,7 +176,7 @@ export function previewIncomingDamage(combat) {
  */
 export function startCombat(run, stageOrFase, rngOrOpts = null) {
   const stage = typeof stageOrFase === 'object' && stageOrFase !== null ? stageOrFase : buildStage(stageOrFase);
-  const diff = DIFFICULTY_MAP[run.difficulty] || DIFFICULTY_MAP.normal;
+  const diff = escalaDaRun(run);
   const enemyStage = { ...stage, hpScale: (stage.hpScale || 1) * diff.hp, dmgScale: (stage.dmgScale || 1) * diff.dmg };
   const hero = HERO_MAP[run.heroId] || HERO_MAP.swordsman;
   const relics = getRelicObjs(run);

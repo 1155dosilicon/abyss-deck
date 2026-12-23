@@ -26,6 +26,8 @@ class FxCanvas {
   constructor() {
     this.ambiente = [];
     this.golpes = [];
+    this.cacos = [];
+    this.pausado = false;
     this.seta = null;
     this.estilo = 'fireflies';
     this.antes = 0;
@@ -74,6 +76,31 @@ class FxCanvas {
     const raio = [[0, -70]];
     while (raio.at(-1)[1] < 20) raio.push([rnd(-11, 11), raio.at(-1)[1] + rnd(9, 15)]);
     this.golpes.push({ x: x / u(), y: y / u(), tipo, cores, faiscas, raio, t: 0, dir: Math.random() < 0.5 ? 1 : -1, forte });
+  }
+
+  /** O inimigo morto vira os próprios pixels, que se espalham e caem. */
+  desmanchar(img) {
+    if (!img?.naturalWidth || parado.matches) return;
+    const r = img.getBoundingClientRect();
+    const [w, h] = [img.naturalWidth, img.naturalHeight];
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, w, h).data;
+    const passo = Math.max(3, Math.round(Math.sqrt((w * h) / 900)));
+    for (let py = 0; py < h; py += passo) {
+      for (let px = 0; px < w; px += passo) {
+        const i = (py * w + px) * 4;
+        if (d[i + 3] < 128) continue;
+        this.cacos.push({
+          x: r.left / u() + (px / w) * (r.width / u()), y: r.top / u() + (py / h) * (r.height / u()),
+          vx: (px / w - 0.5) * 130 + rnd(-30, 30), vy: rnd(-130, -10) - (1 - py / h) * 40,
+          cor: `rgb(${d[i]},${d[i + 1]},${d[i + 2]})`, vida: rnd(0.45, 1.1), s: passo,
+        });
+      }
+    }
   }
 
   bloco(ctx, x, y, cor, s = 1) {
@@ -147,6 +174,7 @@ class FxCanvas {
     if (!document.getElementById('battle-screen').classList.contains('ativa')) return;
     const dt = Math.min(0.05, (agora - this.antes) / 1000);
     this.antes = agora;
+    if (this.pausado) return;
     const f = this.fundo;
     f.clearRect(0, 0, this.w, this.h);
     const a = AMBIENTE[this.estilo];
@@ -159,6 +187,14 @@ class FxCanvas {
     }
     this.frente.clearRect(0, 0, this.w, this.h);
     this.golpes = this.golpes.filter((g) => this.desenharGolpe(g, dt));
+    this.cacos = this.cacos.filter((k) => {
+      k.vida -= dt;
+      k.x += k.vx * dt;
+      k.y += k.vy * dt;
+      k.vy += 300 * dt;
+      this.bloco(this.frente, k.x, k.y, k.cor, k.vida < 0.2 ? 1 : k.s);
+      return k.vida > 0;
+    });
     if (this.seta) this.desenharSeta(this.seta);
   }
 }

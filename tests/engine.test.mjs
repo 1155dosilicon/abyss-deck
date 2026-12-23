@@ -1,4 +1,5 @@
 // Teste automatizado completo do motor puro — Abyss Deck
+import { NIVEL_MAX, NIVEL_MIN, ajustarAposLuta, escalaDaRun, nivelAposRun } from '../src/engine/adapt.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -384,6 +385,27 @@ for (const h of HEROES) {
       assert.ok(res.title && res.text && res.sound);
     }
   }
+}
+
+// Dificuldade Sob medida: só entre lutas, dentro dos limites, sem mexer nas fixas.
+{
+  const r = createRun('swordsman', 1, 'adaptive', 7);
+  const comum = { type: 'combat' };
+  assert.equal(ajustarAposLuta(r, comum, r.maxHp * 0.4), -1, 'luta cara afrouxa');
+  assert.equal(ajustarAposLuta(r, comum, r.maxHp * 0.15), 0, 'luta normal não mexe');
+  r.hp = 5;
+  assert.equal(ajustarAposLuta(r, comum, 0) > 0, true, 'pouca vida de antes não conta contra a luta de agora');
+  for (let i = 0; i < 40; i++) ajustarAposLuta(r, comum, r.maxHp);
+  assert.equal(r.nivel, NIVEL_MIN);
+  for (let i = 0; i < 40; i++) r.nivel = nivelAposRun(r, true);
+  assert.equal(r.nivel, NIVEL_MAX);
+  const mudo = createRun('swordsman', 1, 'normal', 7);
+  assert.equal(ajustarAposLuta(mudo, comum, 80), 0);
+  assert.deepEqual(escalaDaRun(mudo), { hp: 1, dmg: 1 });
+  assert.deepEqual(escalaDaRun({ difficulty: 'adaptive', nivel: 10 }), { hp: 1, dmg: 1 });
+  const facil = startCombat({ ...createRun('swordsman', 1, 'adaptive', 7), nivel: 0 }, 1);
+  const cheio = startCombat({ ...createRun('swordsman', 1, 'adaptive', 7), nivel: 10 }, 1);
+  assert.ok(facil.enemies[0].maxHp < cheio.enemies[0].maxHp);
 }
 
 console.log('Todos os testes passaram.');

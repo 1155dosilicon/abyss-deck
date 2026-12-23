@@ -22,6 +22,7 @@ const C = {
 };
 
 let g; // contexto 2D da ilustração em andamento
+let soFundo; // como estava a tela logo depois de pintar o fundo
 
 const px = (x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
 const cada = (fn) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = fn(x, y); if (c) px(x, y, c); } };
@@ -32,7 +33,9 @@ function fundo(nome, cx = 42, cy = 21, raio = 46) {
     const v = 2.4 * (1 - Math.hypot(x - cx, (y - cy) * 1.5) / raio) + BAYER[(y % 4) * 4 + (x % 4)] - 0.5;
     return r[Math.max(0, Math.min(2, Math.round(v)))];
   });
+  soFundo = pixels();
 }
+const pixels = () => new Uint32Array(g.getImageData(0, 0, W, H).data.buffer);
 function linha(x0, y0, x1, y1, c, e = 1) {
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
   for (let i = 0; i <= n; i++) px(x0 + ((x1 - x0) * i) / n - (e - 1) / 2, y0 + ((y1 - y0) * i) / n - (e - 1) / 2, c, e, e);
@@ -173,14 +176,18 @@ const ARTES = {
 
 const CACHE = new Map();
 
-export function getCardArtUrl(artId = 'slash_basic') {
+/** Pixels da ilustração (84 × 42) e quais deles são fundo: o brilho das edições passa por trás da figura. */
+export function getCardArt(artId) {
   if (!CACHE.has(artId)) {
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
-    g = canvas.getContext('2d');
+    g = canvas.getContext('2d', { willReadFrequently: true });
+    soFundo = null;
     (ARTES[artId] || ARTES.arcane_flow)();
-    CACHE.set(artId, canvas.toDataURL('image/png'));
+    const cores = pixels();
+    const fundoIgual = soFundo;
+    CACHE.set(artId, { cores, fundo: Uint8Array.from(cores, (c, i) => (fundoIgual && fundoIgual[i] === c ? 1 : 0)) });
   }
   return CACHE.get(artId);
 }

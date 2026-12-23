@@ -68,7 +68,7 @@ export const FASES = [
     intro: 'Os bancos estão ocupados. Ninguém se vira.',
   },
   {
-    n: 10, name: 'Trono das Cinzas', biome: 'abyss', type: 'boss', hp: 2.6, dmg: 1.62,
+    n: 10, name: 'Trono das Cinzas', biome: 'abyss', type: 'boss', hp: 2.35, dmg: 1.52,
     encontros: [['archdemon_boss']],
     intro: "Kael'Vorth. Última porta.",
   },
