@@ -50,6 +50,12 @@
         "tar.gz"
       ],
       "executableName": "abyss-deck",
+      "extraFiles": [
+        {
+          "from": "build/jogar.sh",
+          "to": "jogar.sh"
+        }
+      ],
       "category": "Game",
       "icon": "build/icon.png",
       "syncDesktopName": true,

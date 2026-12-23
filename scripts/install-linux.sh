@@ -20,7 +20,7 @@ echo "📦 Instalando Abyss Deck em $INSTALL_DIR ..."
 mkdir -p "$HOME/.local/opt" "$BIN_DIR" "$APPS_DIR" "$ICON_DIR"
 rm -rf "$INSTALL_DIR"
 cp -a "$DIST_DIR" "$INSTALL_DIR"
-chmod +x "$INSTALL_DIR/abyss-deck"
+chmod +x "$INSTALL_DIR/abyss-deck" "$INSTALL_DIR/jogar.sh"
 
 if [ -f "$ICON_SRC" ]; then
   cp -f "$ICON_SRC" "$ICON_DIR/abyss-deck.png"
@@ -30,7 +30,7 @@ fi
 # Launcher no PATH (~/.local/bin/abyss-deck) desacoplado do terminal
 cat > "$BIN_DIR/abyss-deck" <<'EOF'
 #!/usr/bin/env bash
-APP_BIN="$HOME/.local/opt/abyss-deck/abyss-deck"
+APP_BIN="$HOME/.local/opt/abyss-deck/jogar.sh"
 for arg in "$@"; do
   if [ "$arg" = "--smoke-test" ] || [ "$arg" = "--foreground" ]; then
     exec "$APP_BIN" "$@"
@@ -52,7 +52,7 @@ Version=1.0
 Name=Abyss Deck
 GenericName=Roguelike Deckbuilder
 Comment=Roguelike de cartas RPG dark fantasy
-Exec=$INSTALL_DIR/abyss-deck %U
+Exec=$INSTALL_DIR/jogar.sh %U
 Icon=$ICON_DIR/abyss-deck.png
 Terminal=false
 Categories=Game;CardGame;RolePlaying;
