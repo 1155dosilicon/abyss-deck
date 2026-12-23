@@ -1,102 +1,57 @@
-// Efeitos visuais estilo anime (Canvas VFX + números flutuantes + hitstop + cut-in de Limit Break + falas)
+// Reações na tela: números, falas, tremor e faixas.
 
+import { reanimar } from './estado.js';
 import { canvasFx } from './fx-canvas.js';
+import { u } from './tela.js';
 
-export function spawnFloatingText(anchorEl, text, cls = 'dmg', offsetY = 0) {
-  if (!anchorEl) return;
-  const layer = document.getElementById('fx-layer');
-  if (!layer) return;
-  const rect = anchorEl.getBoundingClientRect();
+const camada = () => document.getElementById('fx-textos');
+
+function soltar(cls, texto, x, y, vida) {
   const el = document.createElement('div');
-  el.className = `float-text ${cls}`;
-  el.textContent = text;
-  const jitterX = (Math.random() - 0.5) * 48;
-  el.style.left = `${rect.left + rect.width / 2 + jitterX}px`;
-  el.style.top = `${rect.top + rect.height * 0.34 + offsetY}px`;
-  layer.appendChild(el);
-  setTimeout(() => el.remove(), 1020);
+  el.className = cls;
+  el.textContent = texto;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  camada().appendChild(el);
+  setTimeout(() => el.remove(), vida);
 }
 
-export function spawnElementFx(anchorEl, fxType = 'slash') {
-  if (!anchorEl) return;
-  const rect = anchorEl.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height * 0.45;
-  canvasFx.spawnImpact(cx, cy, fxType);
+/** dy em unidades da arte. */
+export function spawnFloatingText(ancora, texto, cls = 'dano', dy = 0) {
+  if (!ancora) return;
+  const r = ancora.getBoundingClientRect();
+  soltar(`numero ${cls}`, texto, r.left + r.width / 2 + (Math.random() - 0.5) * 22 * u(), r.top + r.height * 0.34 + dy * u(), 900);
 }
 
-export function triggerShake(heavy = false) {
-  const arena = document.getElementById('battle-screen');
-  if (!arena) return;
-  const cls = heavy ? 'shake-heavy' : 'shake-light';
-  arena.classList.remove('shake-light', 'shake-heavy');
-  void arena.offsetWidth;
-  arena.classList.add(cls);
-  setTimeout(() => arena.classList.remove(cls), heavy ? 420 : 240);
+export function spawnElementFx(ancora, tipo) {
+  if (!ancora) return;
+  const r = ancora.getBoundingClientRect();
+  canvasFx.spawnImpact(r.left + r.width / 2, r.top + r.height * 0.5, tipo);
 }
 
-export function triggerScreenFlash(color = 'rgba(255,255,255,0.22)') {
-  const layer = document.getElementById('fx-layer');
-  if (!layer) return;
-  const flash = document.createElement('div');
-  flash.className = 'fx-screen-flash';
-  flash.style.background = color;
-  layer.appendChild(flash);
-  setTimeout(() => flash.remove(), 220);
+export function spawnSpeechBubble(ancora, texto) {
+  if (!ancora || !texto) return;
+  const r = ancora.getBoundingClientRect();
+  const m = 74 * u();
+  soltar('fala', texto, Math.min(window.innerWidth - m, Math.max(m, r.left + r.width / 2)), Math.max(52 * u(), r.top - 24 * u()), 2400);
 }
 
-export function spawnSpeechBubble(anchorEl, text, tone = 'normal') {
-  if (!anchorEl || !text) return;
-  const layer = document.getElementById('fx-layer');
-  if (!layer) return;
-  const rect = anchorEl.getBoundingClientRect();
-  const el = document.createElement('div');
-  el.className = `speech-bubble tone-${tone}`;
-  el.textContent = text;
-  el.style.left = `${Math.min(window.innerWidth - 130, Math.max(130, rect.left + rect.width / 2))}px`;
-  el.style.top = `${Math.max(76, rect.top - 10)}px`;
-  layer.appendChild(el);
-  setTimeout(() => el.remove(), 2400);
+export function triggerShake(forte = false) {
+  const tela = document.getElementById('battle-screen');
+  tela.classList.remove('treme', 'treme-forte');
+  reanimar(tela, forte ? 'treme-forte' : 'treme');
 }
 
-export function triggerBreakBanner(enemyName) {
-  const banner = document.getElementById('break-banner');
-  if (!banner) return;
-  banner.innerHTML = `<div class="break-text">BREAK!!</div><div class="break-sub">${enemyName} atordoado • +50% Dano</div>`;
-  banner.classList.remove('show');
-  void banner.offsetWidth;
-  banner.classList.add('show');
-  triggerScreenFlash('rgba(250, 204, 21, 0.25)');
-  setTimeout(() => banner.classList.remove('show'), 1200);
-}
-
-export function triggerBossPhaseBanner(enemyName, title) {
-  const banner = document.getElementById('break-banner');
-  if (!banner) return;
-  banner.innerHTML = `<div class="break-text phase2">${title}</div><div class="break-sub">${enemyName} entrou em FASE 2!</div>`;
-  banner.classList.remove('show');
-  void banner.offsetWidth;
-  banner.classList.add('show');
-  triggerScreenFlash('rgba(244, 63, 94, 0.28)');
-  setTimeout(() => banner.classList.remove('show'), 1550);
+export function mostrarFaixa(titulo, sub = '', tom = '') {
+  const el = document.getElementById('faixa');
+  el.className = `faixa ${tom}`;
+  el.innerHTML = `<strong>${titulo}</strong>${sub ? `<span>${sub}</span>` : ''}`;
+  reanimar(el, 'mostra');
 }
 
 export function triggerLimitCutIn(hero) {
-  const overlay = document.getElementById('limit-cutin');
-  if (!overlay) return;
-  overlay.style.setProperty('--cutin-accent', hero.accent || '#f43f5e');
-  overlay.innerHTML = `
-    <div class="cutin-speedlines"></div>
-    <div class="cutin-strip">
-      <img class="cutin-portrait" src="${hero.sprite}" alt="${hero.name}" onerror="this.style.display='none'" />
-      <div class="cutin-copy">
-        <span class="cutin-kicker">LIMIT BREAK</span>
-        <strong class="cutin-title">${hero.limitName}</strong>
-      </div>
-    </div>
-  `;
-  overlay.classList.remove('show');
-  void overlay.offsetWidth;
-  overlay.classList.add('show');
-  setTimeout(() => overlay.classList.remove('show'), 1350);
+  const el = document.getElementById('corte-limite');
+  el.style.setProperty('--cor', hero.accent);
+  el.innerHTML = `<div><img src="${hero.sprite}" alt=""><strong>${hero.limitName}</strong></div>`;
+  reanimar(el, 'mostra');
 }

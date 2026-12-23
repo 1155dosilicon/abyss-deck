@@ -5,7 +5,7 @@ import { ENEMY_MAP } from '../src/data/enemies.js';
 import { HEROES } from '../src/data/heroes.js';
 import { POTIONS, POTION_MAP } from '../src/data/potions.js';
 import { RELICS } from '../src/data/relics.js';
-import { PROTOTYPE_STAGES, resolveStage } from '../src/data/stages.js';
+import { FASES, buildStage } from '../src/data/stages.js';
 import {
   activateLimitBreak,
   computeDamageBreakdown,
@@ -19,35 +19,29 @@ import {
   startCombat,
   usePotion,
 } from '../src/engine/combat.js';
-import { buildStageFromMapNode, generateActMap, getReachableNodeIds } from '../src/engine/mapgen.js';
+import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds, rngDaSala } from '../src/engine/mapgen.js';
 
-// 1. Verifica integridade das 10 fases de protótipo (0..9)
-assert.equal(PROTOTYPE_STAGES.length, 10, 'Deve haver exatamente 10 fases de protótipo (0..9)');
-for (let f = 0; f < 10; f++) {
-  const st = resolveStage(f);
-  assert.equal(st.floor, f);
-  assert.equal(st.endless, false);
-  for (const eid of st.enemies) {
-    assert.ok(ENEMY_MAP[eid], `Inimigo inválido na fase ${f}: ${eid}`);
+// 1. A run tem exatamente 10 fases, com chefes na 4, 7 e 10
+assert.equal(FASES.length, 10, 'A run precisa ter 10 fases');
+assert.deepEqual(FASES.map((f) => f.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+assert.deepEqual(FASES.filter((f) => f.type === 'boss').map((f) => f.n), [4, 7, 10]);
+for (const f of FASES) {
+  for (const grupo of [...f.encontros, ...(f.elite?.encontros || [])]) {
+    for (const id of grupo) assert.ok(ENEMY_MAP[id], `Inimigo inválido na fase ${f.n}: ${id}`);
   }
+  for (const sorteio of [0, 0.5, 0.999]) assert.ok(buildStage(f.n, { sorteio, elite: true }).enemies.length);
 }
 
-// 2. Verifica modo infinito (10..9999)
-for (const f of [10, 11, 12, 25, 99, 500, 9999]) {
-  const st = resolveStage(f);
-  assert.equal(st.floor, f);
-  assert.equal(st.endless, true);
-  assert.ok(st.enemies.length >= 1);
-  assert.ok(st.hpScale > 1 && st.dmgScale > 1);
-  assert.ok(st.affixes.length >= 1);
-}
+// 2. Não existe fase 11: qualquer número fora da faixa cai na primeira ou na última
+assert.equal(buildStage(11).floor, 10);
+assert.equal(buildStage(9999).floor, 10);
+assert.equal(buildStage(0).floor, 1);
 
-// 3. Override modular JSON
-const custom = { 0: { name: 'Teste Mod', biome: 'forge', type: 'elite', enemies: ['goblin_king'], affixes: ['enraged'] } };
-const modStage = resolveStage(0, custom);
-assert.equal(modStage.isCustom, true);
-assert.equal(modStage.name, 'Teste Mod');
-assert.deepEqual(modStage.enemies, ['goblin_king']);
+// 3. Todo inimigo e todo encontro aparecem em algum lugar da descida
+{
+  const usados = new Set(FASES.flatMap((f) => [...f.encontros, ...(f.elite?.encontros || [])]).flat());
+  for (const id of Object.keys(ENEMY_MAP)) assert.ok(usados.has(id), `${id} nunca aparece`);
+}
 
 // 4. Integridade do catálogo (40+ cartas, 15 relíquias, 6 poções)
 assert.ok(CARDS.length >= 40, `Esperado >= 40 cartas, encontrado ${CARDS.length}`);
@@ -130,8 +124,8 @@ for (const h of HEROES) {
 
 // 9. Fase 2 de Chefe (dispara ao cair <= 50% HP)
 {
-  const run = createRun('arcanist', 3);
-  const combat = startCombat(run, 3);
+  const run = createRun('arcanist', 4);
+  const combat = startCombat(run, 4);
   const boss = combat.enemies[0];
   assert.equal(boss.id, 'goblin_king');
   assert.equal(boss.phase2Triggered, false);
@@ -154,8 +148,8 @@ for (const h of HEROES) {
   assert.equal(limRes.ok, true);
   assert.equal(combat.run.limit, 0);
 
-  for (let f = 0; f <= 15; f++) {
-    const st = resolveStage(f);
+  for (let f = 1; f <= 10; f++) {
+    const st = buildStage(f);
     const rew = generateRewards(run, st);
     assert.ok(rew.gold > 0);
     assert.equal(rew.cards.length, 3);
@@ -168,25 +162,30 @@ for (const h of HEROES) {
   assert.equal(shop.removePrice, 45);
 }
 
-// 11. Gerador de Mapa Ramificado estilo Slay the Spire (Atos 1..4)
+// 11. Mapa: qualquer caminho passa pelas 10 fases, na ordem, e termina
 {
-  for (let act = 1; act <= 4; act++) {
-    const map = generateActMap(act, 4242);
-    const row0Active = map.grid[0].filter((n) => n.active);
-    assert.ok(row0Active.length >= 2, `Ato ${act} deve ter múltiplos caminhos iniciais`);
-    assert.ok(map.grid[4].filter((n) => n.active).every((n) => n.type === 'treasure'), 'Linha 4 deve ser Tesouro');
-    assert.ok(map.grid[map.rows - 1].filter((n) => n.active).every((n) => n.type === 'rest'), 'Penúltima linha deve ser Fogueira');
-    // Verifica ausência de arestas cruzadas
-    for (let y = 0; y < map.rows - 1; y++) {
-      for (let x = 0; x < map.cols - 1; x++) {
-        const rightCross = map.grid[y][x].edges.includes(x + 1) && map.grid[y][x + 1].edges.includes(x);
-        assert.equal(rightCross, false, `Arestas cruzadas detectadas no Ato ${act}, linha ${y}`);
+  for (let seed = 1; seed <= 300; seed++) {
+    const map = generateRunMap(seed);
+    const fases = [];
+    for (let guarda = 0; guarda < 50; guarda++) {
+      const ids = getReachableNodeIds(map);
+      if (!ids.length) break;
+      const no = getNodeById(map, ids[(seed + guarda) % ids.length]);
+      map.currentNodeId = no.id;
+      if (no.kind === 'fase') {
+        fases.push(no.fase);
+        assert.equal(buildStageFromMapNode(no).floor, no.fase);
       }
     }
-    const reach0 = getReachableNodeIds(map);
-    assert.equal(reach0.length, row0Active.length);
-    const stage = buildStageFromMapNode(map, row0Active[0], 1);
-    assert.ok(stage.enemies.length >= 1);
+    assert.deepEqual(fases, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], `seed ${seed}`);
+    const paradas = map.steps.filter((p) => p[0].kind === 'parada');
+    assert.equal(paradas.length, 9);
+    for (const p of paradas) assert.notEqual(p[0].type, p[1].type, 'As duas paradas devem ser diferentes');
+    for (const chefe of [4, 7, 10]) {
+      const antes = paradas.find((p) => p[0].fase === chefe - 1);
+      assert.ok(antes.some((n) => n.type === 'rest'), 'Sempre há fogueira antes do chefe');
+    }
+    assert.deepEqual(generateRunMap(seed), generateRunMap(seed), 'O mapa depende só da seed');
   }
 }
 
@@ -201,7 +200,7 @@ for (const h of HEROES) {
 
   const holoBrk = computeDamageBreakdown(10, 'slash', combat, enemy, { edition: 'holo' });
   assert.ok(holoBrk.mult >= 1.6, 'Holo (×1.35) + Fraqueza Corte (×1.25) deve multiplicar corretamente');
-  assert.ok(holoBrk.steps.some((s) => s.label === 'HOLO'));
+  assert.ok(holoBrk.steps.some((s) => s.label === 'Holográfica'));
 
   const polyCard = instantiateCard('strike_slash', false, run.uidCounter, 'polychrome');
   const limitBefore = run.limit;
@@ -259,8 +258,76 @@ for (const h of HEROES) {
   }
   const run = createRun('guardian', 0);
   for (let i = 0; i < 300; i++) {
-    for (const c of generateRewards(run, resolveStage(3)).cards) assert.notEqual(c.rarity, 'curse');
+    for (const c of generateRewards(run, buildStage(4)).cards) assert.notEqual(c.rarity, 'curse');
   }
 }
 
-console.log('✅ Todos os testes (13 suítes — Spire Map + Balatro Editions + Engine) passaram!');
+// Regressões achadas na revisão
+{
+  const luta = (hero, ...inimigos) => {
+    const run = createRun(hero, 0);
+    run.relics = [];
+    const c = startCombat(run, { ...buildStage(8), enemies: inimigos });
+    c.hand = [];
+    return c;
+  };
+  const dar = (c, id, up = false) => {
+    const card = instantiateCard(id, up, c.run.uidCounter);
+    c.hand.push(card);
+    c.player.energy = 9;
+    return card;
+  };
+  const idDe = (nome) => CARDS.find((x) => x.name === nome).id;
+
+  // Golpe que mata não pula para o vizinho, e a prévia bate com o resultado
+  let c = luta('swordsman', 'fire_imp', 'fire_imp');
+  c.enemies[0].hp = 3;
+  let card = dar(c, idDe('Dança das Sombras'));
+  const vizinho = c.enemies[1].hp;
+  const previa = previewCardImpact(c, card, c.enemies[0]);
+  assert.deepEqual(previa.targets.map((t) => [t.uid, t.willKill]), [[c.enemies[0].uid, true]]);
+  assert.equal(c.enemies[0].hp, 3, 'A prévia não pode mexer na luta');
+  playCard(c, card.uid, c.enemies[0].uid);
+  assert.equal(c.enemies[1].hp, vizinho);
+
+  // Lâmina Sanguinária cura mesmo matando o alvo que sangra
+  c = luta('swordsman', 'fire_imp', 'fire_imp');
+  c.run.hp = 40;
+  c.enemies[0].hp = 3;
+  c.enemies[0].status.bleed = 3;
+  card = dar(c, idDe('Lâmina Sanguinária'));
+  playCard(c, card.uid, c.enemies[0].uid);
+  assert.ok(c.run.hp > 40, 'Deve curar ao matar o alvo que sangra');
+
+  // BREAK apaga o pavio do Bombardeiro
+  c = luta('swordsman', 'goblin_bomber');
+  const bomba = c.enemies[0];
+  const roteiro = bomba.intents.map((i) => i.label);
+  for (let i = 0; i < 3 && bomba.currentIntent.label !== roteiro[1]; i++) { c.run.hp = 80; endPlayerTurn(c); }
+  Object.assign(bomba, { broken: true, posture: 0 });
+  endPlayerTurn(c);
+  assert.equal(bomba.currentIntent.label, roteiro[0], 'Depois do BREAK o roteiro recomeça');
+
+  // A previsão de dano recebido é o dano recebido, em todos os encontros
+  for (const f of FASES) {
+    for (const enemies of [...f.encontros, ...(f.elite?.encontros || [])]) {
+      const d = startCombat(createRun('swordsman', 0), { ...buildStage(f.n), enemies });
+      d.enemies.forEach((e) => { e.hp = Math.min(e.hp, 60); e.status.bleed = 2; });
+      for (let t = 0; t < 4 && d.phase === 'player'; t++) {
+        d.run.hp = d.run.maxHp = 500;
+        d.player.block = 12;
+        const { unblockedDamage } = previewIncomingDamage(d);
+        const golpes = endPlayerTurn(d).events.filter((e) => e.kind === 'playerDamage');
+        assert.equal(golpes.reduce((a, e) => a + e.amount, 0), unblockedDamage, `Previsão errada: ${enemies}`);
+      }
+    }
+  }
+
+  // Sair e voltar encontra a mesma loja
+  const mapa = generateRunMap(77);
+  mapa.currentNodeId = 'p2_0';
+  const estoque = () => generateShopInventory(createRun('arcanist', 0), 2, rngDaSala(mapa)).cards.map((x) => x.card.id + x.price);
+  assert.deepEqual(estoque(), estoque());
+}
+
+console.log('Todos os testes passaram.');

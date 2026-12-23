@@ -3,7 +3,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 PORT="${PORT:-8765}"
 cd "$DIR"
-echo "⚔️  Iniciando Abyss Deck em http://localhost:${PORT}"
+echo "Iniciando Abyss Deck em http://localhost:${PORT}"
 python3 -m http.server "$PORT" >/tmp/abyss-deck-server.log 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT

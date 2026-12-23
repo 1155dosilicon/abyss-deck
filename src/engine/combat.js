@@ -7,7 +7,11 @@ import { ENEMY_MAP } from '../data/enemies.js';
 import { HERO_MAP } from '../data/heroes.js';
 import { POTIONS, POTION_MAP } from '../data/potions.js';
 import { RELICS, RELIC_MAP } from '../data/relics.js';
-import { AFFIXES, resolveStage } from '../data/stages.js';
+import { AFFIXES, buildStage } from '../data/stages.js';
+
+/** Fração do HP máximo recuperada ao vencer um chefe e ao descansar. */
+export const CURA_CHEFE = 0.5;
+export const CURA_FOGUEIRA = 0.35;
 
 export function shuffle(arr, rng = Math.random) {
   const a = [...arr];
@@ -60,7 +64,7 @@ export function blockWithEdition(amount, cardType, edition = 'base') {
 }
 
 /** Evita sortear edições que não fariam nada na carta (ex.: Holo em carta sem dano nem Escudo). */
-function usefulEdition(card, edition) {
+export function usefulEdition(card, edition) {
   if (edition !== 'foil' && edition !== 'holo') return edition;
   return card.effects.some((e) => ['damage', 'damageFromBlock', 'block'].includes(e.kind)) ? edition : 'base';
 }
@@ -74,7 +78,6 @@ export function createRun(heroId = 'swordsman', startFloor = 0, difficulty = 'no
     difficulty: DIFFICULTY_MAP[difficulty] ? difficulty : 'normal',
     pendingNodeId: null,
     seenEvents: [],
-    act: 1,
     floor: Math.max(0, Math.floor(startFloor)),
     mapSeed: Math.floor(Math.random() * 999999) + 1,
     mapState: null,
@@ -95,7 +98,6 @@ export function createRun(heroId = 'swordsman', startFloor = 0, difficulty = 'no
     cardsPlayed: 0,
     totalDamageDealt: 0,
     bestSingleHit: 0,
-    clearedPrototype: false,
   };
 }
 
@@ -126,8 +128,6 @@ export function createEnemyInstance(enemyId, stage, index) {
     faction: base.faction,
     tier: base.tier,
     sprite: base.sprite,
-    fallbackEmoji: base.fallbackEmoji,
-    tint: base.tint || '',
     trait: base.trait ? { ...base.trait } : null,
     breakCount: 0,
     hp: maxHp,
@@ -174,7 +174,7 @@ function advanceIntent(enemy, rng) {
 
 export function computeEnemyIntent(enemy) {
   if (enemy.broken) {
-    return { kind: 'stunned', label: 'QUEBRADO', desc: 'Atordoado neste turno. Recebe +50% de dano!', value: 0, hits: 0 };
+    return { kind: 'stunned', label: 'Quebrado', desc: 'Atordoado neste turno. Recebe +50% de dano!', value: 0, hits: 0 };
   }
   const raw = enemy.intents[enemy.intentIndex % enemy.intents.length];
   const intent = { ...raw };
@@ -211,28 +211,28 @@ export function computeDamageBreakdown(rawAmount, element, combat, targetEnemy =
   const str = combat.player.status.strength || 0;
   if (str > 0) {
     base += str;
-    steps.push({ kind: 'add', label: 'Força', value: str, color: '#4ade80' });
+    steps.push({ kind: 'add', label: 'Força', value: str, color: '#c0cc74' });
   }
   if (comboScale > 0 && (combat.cardsPlayedThisTurn || 0) > 0) {
     const cAdd = combat.cardsPlayedThisTurn * comboScale;
     base += cAdd;
-    steps.push({ kind: 'add', label: `Combo ×${combat.cardsPlayedThisTurn}`, value: cAdd, color: '#fb923c' });
+    steps.push({ kind: 'add', label: `Combo ×${combat.cardsPlayedThisTurn}`, value: cAdd, color: '#ec7f5a' });
   }
   if (includeFirstAttack && (combat.attacksPlayedThisTurn || 0) === 0 && !options.ignoreRelics) {
     const firstBonus = getRelicObjs(combat.run).reduce((a, r) => a + (r.hook?.firstAttackBonus || 0), 0);
     if (firstBonus > 0) {
       base += firstBonus;
-      steps.push({ kind: 'add', label: 'Pedra de Amolar', value: firstBonus, relicId: 'whetstone_shard', color: '#e2e8f0' });
+      steps.push({ kind: 'add', label: 'Pedra de Amolar', value: firstBonus, relicId: 'whetstone_shard', color: '#d8cdb8' });
     }
   }
   if (targetEnemy && breakBonus > 0 && targetEnemy.broken) {
     base += breakBonus;
-    steps.push({ kind: 'add', label: 'Execução', value: breakBonus, color: '#facc15' });
+    steps.push({ kind: 'add', label: 'Execução', value: breakBonus, color: '#f5cf6a' });
   }
 
   if (combat.player.status.weak > 0) {
     mult *= 0.75;
-    steps.push({ kind: 'mult', label: 'Fraqueza', value: 0.75, color: '#fb7185' });
+    steps.push({ kind: 'mult', label: 'Enfraquecido', value: 0.75, color: '#d0463a' });
   }
   if (ed.mult && ed.mult > 1) {
     mult *= ed.mult;
@@ -241,7 +241,7 @@ export function computeDamageBreakdown(rawAmount, element, combat, targetEnemy =
   if (targetEnemy) {
     if (targetEnemy.status.vulnerable > 0) {
       mult *= 1.5;
-      steps.push({ kind: 'mult', label: 'Vulnerável', value: 1.5, color: '#f43f5e' });
+      steps.push({ kind: 'mult', label: 'Vulnerável', value: 1.5, color: '#d0463a' });
     }
     if (targetEnemy.broken) {
       const bonusRelic = getRelicObjs(combat.run).reduce((a, r) => a + (r.hook?.breakBonusPct || 0), 0);
@@ -252,11 +252,11 @@ export function computeDamageBreakdown(rawAmount, element, combat, targetEnemy =
         label: bonusRelic > 0 ? 'BREAK + Manopla' : 'BREAK!',
         value: bMult,
         relicId: bonusRelic > 0 ? 'shatter_gauntlet' : null,
-        color: '#facc15',
+        color: '#f5cf6a',
       });
     } else if (element && element !== 'none' && targetEnemy.weaknesses.includes(element)) {
       mult *= 1.25;
-      steps.push({ kind: 'mult', label: 'Fraqueza Elem.', value: 1.25, color: '#fde047' });
+      steps.push({ kind: 'mult', label: 'Fraqueza', value: 1.25, color: '#f5cf6a' });
     }
   }
 
@@ -268,179 +268,54 @@ export function estimateCardDamage(rawAmount, element, combat, targetEnemy = nul
   return computeDamageBreakdown(rawAmount, element, combat, targetEnemy, opts).total;
 }
 
+/** Cópia da luta para testar uma jogada sem mexer na de verdade. */
+function clonarLuta(combat) {
+  return structuredClone({ ...combat, log: [], run: { ...combat.run, deck: [], mapState: null } });
+}
+
+/** O que a carta faria agora: joga de verdade numa cópia da luta e compara o antes com o depois. */
 export function previewCardImpact(combat, card, targetEnemy = null) {
-  if (!combat || !card) return { targets: [], totalPlayerBlock: 0, totalPlayerHeal: 0 };
-  const living = combat.enemies.filter((e) => e.hp > 0);
-  const pickTargets = (effTarget) => {
-    const t = effTarget || card.target;
-    if (t === 'all') return living;
-    if (t === 'self') return [];
-    if (targetEnemy && targetEnemy.hp > 0) return [targetEnemy];
-    const sel = combat.enemies[combat.selectedEnemyIndex];
-    return sel && sel.hp > 0 ? [sel] : living.slice(0, 1);
-  };
-
-  let simBlock = combat.player.block;
-  let totalPlayerBlock = 0;
-  let totalPlayerHeal = 0;
-  const perEnemy = new Map();
-
-  const ensureSim = (enemy) => {
-    if (!perEnemy.has(enemy.uid)) {
-      perEnemy.set(enemy.uid, {
-        uid: enemy.uid,
-        hp: enemy.hp,
-        block: enemy.block,
-        posture: enemy.posture,
-        broken: enemy.broken,
-        bleed: enemy.status.bleed || 0,
-        vulnerable: enemy.status.vulnerable || 0,
-        totalDamage: 0,
-        hpDamage: 0,
-        blockAbsorbed: 0,
-        hits: 0,
-        isWeak: false,
-        willBreak: false,
-        willKill: false,
-        postureDrop: 0,
-      });
-    }
-    return perEnemy.get(enemy.uid);
-  };
-
-  const isFirstAttack = card.type === 'attack' && (combat.attacksPlayedThisTurn || 0) === 0;
-
-  for (const eff of card.effects) {
-    if (eff.kind === 'block') {
-      const blkAmt = blockWithEdition(eff.amount, card.type, card.edition);
-      simBlock += blkAmt;
-      totalPlayerBlock += blkAmt;
-    } else if (eff.kind === 'heal') {
-      totalPlayerHeal += Math.min(combat.run.maxHp - combat.run.hp, eff.amount);
-    } else if (eff.kind === 'damage' || eff.kind === 'damageFromBlock') {
-      const hits = eff.hits || 1;
-      const el = eff.element || card.element || 'slash';
-      const baseAmt = eff.kind === 'damageFromBlock' ? Math.round(simBlock * (eff.multiplier || 1)) : eff.amount;
-      for (let h = 0; h < hits; h++) {
-        for (const enemy of pickTargets(eff.target)) {
-          const sim = ensureSim(enemy);
-          if (sim.hp <= 0) continue;
-          const virtualEnemy = {
-            ...enemy,
-            broken: sim.broken,
-            status: { ...enemy.status, vulnerable: sim.vulnerable },
-          };
-          const dmg = estimateCardDamage(baseAmt, el, combat, virtualEnemy, {
-            breakBonus: eff.breakBonus || 0,
-            comboScale: eff.comboScale || 0,
-            includeFirstAttack: isFirstAttack,
-            edition: card.edition || 'base',
-          });
-          const weakHit = Boolean(el && el !== 'none' && enemy.weaknesses.includes(el));
-          if (weakHit) sim.isWeak = true;
-
-          let rem = dmg;
-          const abs = Math.min(sim.block, rem);
-          sim.block -= abs;
-          rem -= abs;
-          sim.hp = Math.max(0, sim.hp - rem);
-          sim.totalDamage += dmg;
-          sim.blockAbsorbed += abs;
-          sim.hpDamage += rem;
-          sim.hits += 1;
-
-          if (weakHit && !sim.broken && sim.hp > 0) {
-            sim.posture = Math.max(0, sim.posture - 1);
-            sim.postureDrop += 1;
-            if (sim.posture === 0) {
-              sim.broken = true;
-              sim.block = 0;
-              sim.willBreak = true;
-            }
-          }
-          if (sim.hp <= 0) sim.willKill = true;
-        }
-      }
-    } else if (eff.kind === 'postureDamage') {
-      for (const enemy of pickTargets(eff.target)) {
-        const sim = ensureSim(enemy);
-        if (sim.hp <= 0 || sim.broken) continue;
-        const drop = Math.min(sim.posture, eff.amount || 1);
-        sim.posture -= drop;
-        sim.postureDrop += drop;
-        if (sim.posture === 0) {
-          sim.broken = true;
-          sim.block = 0;
-          sim.willBreak = true;
-        }
-      }
-    } else if (eff.kind === 'detonateStatus') {
-      for (const enemy of pickTargets(eff.target)) {
-        const sim = ensureSim(enemy);
-        if (sim.hp <= 0) continue;
-        const stacks = eff.status === 'bleed' ? sim.bleed : (enemy.status[eff.status] || 0);
-        if (stacks > 0) {
-          let dmg = Math.round(stacks * (eff.multiplier || 2));
-          if (sim.vulnerable > 0) dmg = Math.floor(dmg * 1.5);
-          if (sim.broken) dmg = Math.floor(dmg * 1.5);
-          let rem = dmg;
-          const abs = Math.min(sim.block, rem);
-          sim.block -= abs;
-          rem -= abs;
-          sim.hp = Math.max(0, sim.hp - rem);
-          sim.totalDamage += dmg;
-          sim.blockAbsorbed += abs;
-          sim.hpDamage += rem;
-          sim.hits += 1;
-          if (sim.hp <= 0) sim.willKill = true;
-        }
-      }
-    } else if (eff.kind === 'status' && eff.target !== 'self') {
-      for (const enemy of pickTargets(eff.target)) {
-        const sim = ensureSim(enemy);
-        if (eff.status === 'vulnerable') sim.vulnerable += eff.amount;
-        if (eff.status === 'bleed') sim.bleed += eff.amount;
-      }
-    }
-  }
-
-  return {
-    targets: Array.from(perEnemy.values()),
-    totalPlayerBlock,
-    totalPlayerHeal,
-  };
+  const vazio = { targets: [], totalPlayerBlock: 0, totalPlayerHeal: 0 };
+  if (!combat || !card || combat.phase !== 'player') return vazio;
+  const copia = clonarLuta(combat);
+  if (!copia.hand.some((c) => c.uid === card.uid)) copia.hand.push(structuredClone(card));
+  copia.player.energy = Math.max(copia.player.energy, card.cost);
+  const { ok, events } = playCard(copia, card.uid, targetEnemy?.hp > 0 ? targetEnemy.uid : null, () => 0.5);
+  if (!ok) return vazio;
+  const soma = (kind) => events.filter((e) => e.kind === kind).reduce((a, e) => a + e.amount, 0);
+  const targets = combat.enemies.flatMap((antes, i) => {
+    const depois = copia.enemies[i];
+    const golpes = events.filter((e) => e.kind === 'enemyDamage' && e.enemyUid === antes.uid);
+    const willBreak = !antes.broken && depois.broken;
+    const postureDrop = antes.broken ? 0 : antes.posture - (willBreak ? 0 : depois.posture);
+    if (antes.hp <= 0 || (!golpes.length && !postureDrop)) return [];
+    return [{
+      uid: antes.uid,
+      hp: depois.hp,
+      totalDamage: golpes.reduce((a, e) => a + (e.gross ?? e.amount), 0),
+      hpDamage: antes.hp - depois.hp,
+      blockAbsorbed: golpes.reduce((a, e) => a + (e.blocked || 0), 0),
+      hits: golpes.length,
+      isWeak: golpes.some((e) => e.weak),
+      postureDrop,
+      willBreak,
+      willKill: depois.hp <= 0,
+    }];
+  });
+  return { targets, totalPlayerBlock: soma('playerBlock'), totalPlayerHeal: soma('playerHeal') };
 }
 
+/** Quanto o jogador vai apanhar se encerrar o turno agora: encerra numa cópia da luta e soma. */
 export function previewIncomingDamage(combat) {
-  if (!combat) return { totalDamage: 0, unblockedDamage: 0, sources: 0 };
-  let totalDamage = 0;
-  let sources = 0;
-  for (const enemy of combat.enemies) {
-    if (enemy.hp <= 0 || enemy.broken) continue;
-    const intent = enemy.currentIntent;
-    if (intent && (intent.kind === 'attack' || intent.kind === 'heavy')) {
-      const perHit = estimateEnemyDamage(enemy, intent, combat.player.status);
-      const hits = intent.hits || 1;
-      totalDamage += perHit * hits;
-      sources += 1;
-    }
-  }
-  const plated = combat.player.status.plated || 0;
-  const zeroBlockBonus = combat.player.block === 0
-    ? getRelicObjs(combat.run).reduce((a, r) => a + (r.hook?.endTurnZeroBlock || 0), 0)
-    : 0;
-  const effectiveBlock = combat.player.block + plated + zeroBlockBonus;
-  // Queimadura e Sangramento ignoram Escudo
-  const dot = (combat.player.status.burn || 0) + (combat.player.status.bleed || 0);
-  const unblockedDamage = Math.max(0, totalDamage - effectiveBlock) + dot;
-  totalDamage += dot;
-  return { totalDamage, unblockedDamage, effectiveBlock, sources };
+  if (!combat || combat.phase !== 'player') return { totalDamage: 0, unblockedDamage: 0 };
+  const golpes = endPlayerTurn(clonarLuta(combat), () => 0.5).events.filter((e) => e.kind === 'playerDamage');
+  const unblockedDamage = golpes.reduce((a, e) => a + e.amount, 0);
+  return { totalDamage: unblockedDamage + golpes.reduce((a, e) => a + (e.blocked || 0), 0), unblockedDamage };
 }
 
-export function startCombat(run, floorOrStage, customStages = null, rng = Math.random) {
-  const stage = typeof floorOrStage === 'object' && floorOrStage !== null
-    ? floorOrStage
-    : resolveStage(floorOrStage, customStages);
+/** `stageOrFase`: objeto de buildStage ou o número da fase (1 a 10). */
+export function startCombat(run, stageOrFase, rng = Math.random) {
+  const stage = typeof stageOrFase === 'object' && stageOrFase !== null ? stageOrFase : buildStage(stageOrFase);
   const diff = DIFFICULTY_MAP[run.difficulty] || DIFFICULTY_MAP.normal;
   const enemyStage = { ...stage, hpScale: (stage.hpScale || 1) * diff.hp, dmgScale: (stage.dmgScale || 1) * diff.dmg };
   const hero = HERO_MAP[run.heroId] || HERO_MAP.swordsman;
@@ -614,7 +489,7 @@ function checkBossPhase2(combat, enemy, events) {
       block: enemy.phase2.block || 0,
       strength: enemy.phase2.strength || 0,
     });
-    combat.log.push(`FASE 2 — ${enemy.name}: ${enemy.phase2.title}!`);
+    combat.log.push(`${enemy.name}: ${enemy.phase2.title}.`);
   }
 }
 
@@ -626,8 +501,8 @@ function applyDamageToEnemy(combat, enemy, amount, element, events, opts = {}) {
   if (opts.rawDirectDamage) {
     let m = 1;
     const steps = [{ kind: 'base', label: 'Detonação', value: amount }];
-    if (enemy.status.vulnerable > 0) { m *= 1.5; steps.push({ kind: 'mult', label: 'Vulnerável', value: 1.5, color: '#f43f5e' }); }
-    if (enemy.broken) { m *= 1.5; steps.push({ kind: 'mult', label: 'BREAK!', value: 1.5, color: '#facc15' }); }
+    if (enemy.status.vulnerable > 0) { m *= 1.5; steps.push({ kind: 'mult', label: 'Vulnerável', value: 1.5, color: '#d0463a' }); }
+    if (enemy.broken) { m *= 1.5; steps.push({ kind: 'mult', label: 'BREAK!', value: 1.5, color: '#f5cf6a' }); }
     dmg = Math.max(0, Math.floor(amount * m));
     breakdown = { base: amount, mult: Number(m.toFixed(2)), total: dmg, steps };
   } else {
@@ -690,8 +565,9 @@ function resolveEffects(combat, effects, defaultElement, defaultTarget, selected
     const t = effTarget || defaultTarget;
     if (t === 'all') return living();
     if (t === 'self') return [];
-    const found = combat.enemies.find((e) => e.uid === selectedEnemyUid && e.hp > 0);
-    return found ? [found] : living().slice(0, 1);
+    // Se o alvo cair no meio da carta, o resto dela se perde: nunca pula para outro inimigo
+    if (selectedEnemyUid) return living().filter((e) => e.uid === selectedEnemyUid);
+    return living().slice(0, 1);
   };
 
   for (const eff of effects) {
@@ -743,7 +619,7 @@ function resolveEffects(combat, effects, defaultElement, defaultTarget, selected
               rawDirectDamage: true,
               fx: eff.status === 'burn' ? 'fire' : 'ult',
             });
-            combat.log.push(`Detonou ${stacks} ${eff.status} em ${target.name}!`);
+            combat.log.push(`Detonou ${stacks} de ${eff.status === 'burn' ? 'Queimadura' : 'Sangramento'} em ${target.name}.`);
           }
         }
       }
@@ -758,8 +634,8 @@ function resolveEffects(combat, effects, defaultElement, defaultTarget, selected
         }
       }
     } else if (eff.kind === 'lifestealIfStatus') {
-      const targets = pickTarget(eff.target);
-      const matched = targets.some((t) => (t.status[eff.status] || 0) > 0);
+      const alvo = combat.enemies.find((e) => e.uid === selectedEnemyUid); // vale mesmo que o golpe o tenha matado
+      const matched = (alvo ? [alvo] : pickTarget(eff.target)).some((t) => (t.status[eff.status] || 0) > 0);
       if (matched) {
         const before = combat.run.hp;
         combat.run.hp = Math.min(combat.run.maxHp, combat.run.hp + (eff.heal || 8));
@@ -822,7 +698,7 @@ export function playCard(combat, cardUid, enemyUid = null, rng = Math.random) {
   const idx = combat.hand.findIndex((c) => c.uid === cardUid);
   if (idx === -1) return { ok: false, reason: 'Carta não está na mão.' };
   const card = combat.hand[idx];
-  if (card.cost > combat.player.energy) return { ok: false, reason: 'Energia insuficiente.' };
+  if (card.cost > combat.player.energy) return { ok: false, reason: 'Mana insuficiente.' };
 
   const targetObj = enemyUid
     ? combat.enemies.find((e) => e.uid === enemyUid && e.hp > 0)
@@ -882,7 +758,7 @@ export function playCard(combat, cardUid, enemyUid = null, rng = Math.random) {
     if (card.type === 'attack' && combat.attacksPlayedThisTurn % 3 === 0) {
       const aoeAmt = relics.reduce((a, r) => a + (r.hook?.every3AttacksAoE || 0), 0);
       if (aoeAmt > 0) {
-        events.push({ kind: 'relicProc', name: 'Insígnia Carmesim', text: 'COMBO x3!' });
+        events.push({ kind: 'relicProc', name: 'Insígnia Carmesim', text: 'Combo!' });
         for (const e of combat.enemies.filter((x) => x.hp > 0)) {
           applyDamageToEnemy(combat, e, aoeAmt, 'slash', events, { ignoreRelics: true, fx: 'slash' });
         }
@@ -900,7 +776,7 @@ export function playCard(combat, cardUid, enemyUid = null, rng = Math.random) {
       const capEnergy = relics.reduce((a, r) => a + (r.hook?.every4CardsEnergy || 0), 0);
       if (capEnergy > 0) {
         combat.player.energy += capEnergy;
-        events.push({ kind: 'relicProc', name: 'Capacitor Voltaico', text: `+${capEnergy} MANA!` });
+        events.push({ kind: 'relicProc', name: 'Capacitor Voltaico', text: `+${capEnergy} Mana` });
         events.push({ kind: 'playerEnergy', amount: capEnergy });
       }
     }
@@ -965,12 +841,12 @@ export function usePotion(combat, potionIndex, enemyUid = null, rng = Math.rando
 
 export function activateLimitBreak(combat, rng = Math.random) {
   if (combat.phase !== 'player') return { ok: false, reason: 'Não é seu turno.' };
-  if (combat.run.limit < combat.run.maxLimit) return { ok: false, reason: 'LIMIT ainda não carregou.' };
+  if (combat.run.limit < combat.run.maxLimit) return { ok: false, reason: 'O Limite ainda não carregou.' };
 
   combat.run.limit = 0;
   const events = newEvents(combat);
   events.push({ kind: 'limitBreak', name: combat.hero.limitName, heroId: combat.hero.id });
-  combat.log.push(`LIMIT BREAK: ${combat.hero.limitName}!`);
+  combat.log.push(`Limite: ${combat.hero.limitName}!`);
   resolveEffects(combat, combat.hero.limitEffects, 'arcane', 'all', null, events, rng, {
     ignoreRelics: true,
     cardFx: 'ult',
@@ -1074,6 +950,7 @@ export function endPlayerTurn(combat, rng = Math.random) {
       enemy.posture = enemy.maxPosture;
       if (enemy.status.vulnerable > 0) enemy.status.vulnerable--;
       if (enemy.status.weak > 0) enemy.status.weak--;
+      if (enemy.trait?.scripted) enemy.intentIndex = -1; // o BREAK apaga o pavio: o roteiro recomeça
       advanceIntent(enemy, rng);
       events.push({ kind: 'enemyRecover', enemyUid: enemy.uid, name: enemy.name });
       combat.log.push(`${enemy.name} se recompõe do BREAK (Postura ${enemy.maxPosture}).`);
@@ -1271,8 +1148,6 @@ export function generateRewards(run, stage, rng = Math.random) {
     cards: picks,
     relic,
     potion,
-    campAfter: Boolean(stage.campAfter),
-    afterNode: stage.afterNode || (stage.campAfter ? 'crossroads' : null),
   };
 }
 

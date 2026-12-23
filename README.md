@@ -1,144 +1,100 @@
 <div align="center">
 
-<img src="build/icon.png" alt="Abyss Deck" width="128" />
-
-# ⚔️ Abyss Deck — Crônicas Infinitas
-
-**Roguelike Deckbuilder RPG dark-fantasy estilo anime — 100% offline, modular e com fases de 0 até ∞.**
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-d4af37.svg?style=for-the-badge)](LICENSE)
-[![Platform: Linux & Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-e11d48.svg?style=for-the-badge)](#-download-e-instalação)
-[![Engine: ES Modules + WebGL](https://img.shields.io/badge/Engine-ES%20Modules%20%2B%20WebGL-6366f1.svg?style=for-the-badge)](#%EF%B8%8F-arquitetura-e-desenvolvimento)
-[![Offline](https://img.shields.io/badge/100%25-Offline-10b981.svg?style=for-the-badge)](#-download-e-instalação)
-
-<br />
-
-<img src="docs/screenshots/title.png" alt="Tela inicial — Seleção de Heróis" width="100%" />
+<img src="docs/screenshots/title.png" alt="Tela inicial do Abyss Deck" width="100%" />
 
 </div>
 
----
+# Abyss Deck
 
-## ✨ Visão Geral
-
-**Abyss Deck** combina combate estratégico por turnos com quebra de postura elemental (**BREAK!**), mapa ramificado de torre estilo *Slay the Spire*, cartas com edições especiais (como **Laminada / Holo**), física tátil de cartas, shaders WebGL reativos ao calor do combo e áudio procedural via Web Audio API — tudo empacotado como um **jogo desktop standalone** para Linux e Windows (ou executável direto no navegador, sem bundler).
-
-### 📸 Capturas de Tela
+Roguelike de cartas em pixel art. Você desce dez fases, monta o baralho no caminho e tenta chegar vivo em Kael'Vorth, que espera na última. Roda no Linux, no Windows ou no navegador, sem internet.
 
 <table>
   <tr>
-    <td width="50%">
-      <img src="docs/screenshots/map.png" alt="Mapa Ramificado da Torre" />
-      <p align="center"><sub><b>Mapa Ramificado da Torre</b> — Combates, Elites, Santuários, Tesouros, Mercadores, Fogueiras e Chefes</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/screenshots/combat.png" alt="Combate Tático com Cartas e Quebra de Postura" />
-      <p align="center"><sub><b>Combate Tático</b> — Fraquezas elementais, Postura (BREAK!), Edições especiais e Limit Break</sub></p>
-    </td>
+    <td width="50%"><img src="docs/screenshots/map.png" alt="Mapa da descida" /></td>
+    <td width="50%"><img src="docs/screenshots/combat.png" alt="Batalha" /></td>
   </tr>
 </table>
 
----
+## A descida
 
-## 🧙 Heróis Jogáveis
+- **Dez fases, com fim.** Os chefes estão na 4, na 7 e na 10. Os encontros mudam a cada partida.
+- **Entre uma fase e outra, uma parada.** Você escolhe uma de duas: fogueira, mercador, baú ou encontro.
+- **Rota de elite** nas fases 3, 6 e 9: luta mais dura, relíquia garantida.
+- **Três dificuldades:** Aprendiz, Aventureiro e Abissal.
+- A partida é salva sozinha. Se fechar no meio de uma luta, ela recomeça do início da fase.
 
-Cada classe possui baralho inicial exclusivo, relíquia com passiva própria, poção inicial e **Limit Break** com *cut-in* animado:
+## Heróis
 
-| Herói | Classe | Estilo de Jogo | Relíquia Inicial | Limit Break |
-| :--- | :--- | :--- | :--- | :--- |
-| **Kael** | *Espadachim Carmesim* | Combos rápidos, Sangramento letal e rajadas *multi-hit* | Insígnia Carmesim | **Lâmina da Aurora Carmesim** |
-| **Lyra** | *Arcanista Astral* | Fogo, Gelo, Raio, Fluxo Arcano e quebra acelerada de postura | Lente Astral | **Supernova Astral** |
-| **Bram** | *Guardião Rúnico* | Escudos colossais, Bastião (retém escudo) e Espinhos | Coração de Ferro | **Bastião do Trovão Eterno** |
+| Herói | Como joga | Relíquia | Limite |
+| :--- | :--- | :--- | :--- |
+| **Kael** | Muitos golpes pequenos e Sangramento | Insígnia Carmesim | Aurora Carmesim |
+| **Lyra** | Um elemento para cada fraqueza | Lente Astral | Supernova |
+| **Bram** | Escudo que vira dano, e Espinhos | Coração de Ferro | Trovão Eterno |
 
----
+## Como lutar
 
-## 🔥 Principais Sistemas
-
-- **Quebra de Postura (`BREAK!`) + Prévia Tática:** passe o mouse ou arraste uma carta para ver a seta Bézier de mira, o corte exato na barra de HP, fraquezas brilhando e alertas de **`BREAK!`** ou **`LETAL`**. A cada quebra, a postura do inimigo escala para impedir *stunlock* infinito.
-- **Chefes com Fase 2:** abaixo de 50% de HP, chefes despertam com diálogo, escudo e padrões enfurecidos.
-- **50+ Cartas & Edições Especiais:** arte vetorial própria, upgrades (`+`) com prévia **Antes → Depois**, edições especiais (**Laminada / Holo**), **20 Relíquias** e **6 Poções Táticas** no cinto (sem custo de Mana).
-- **15 Inimigos com Mecânicas Únicas:** pavio explosivo, fúria contra habilidades, espinhos, dreno de LIMIT e cartas de maldição.
-- **3 Dificuldades:** *Aprendiz*, *Aventureiro* e *Abissal*.
-- **Progressão Roguelike Completa:** Fogueira & Bigorna, Mercador do Abismo (ofertas e **Purga de Cartas**) e Santuários dark-fantasy de risco/recompensa.
-- **Fases 0 → 9 Artesanais + Modo Infinito (10 → ∞):** geração procedural de biomas, afixos e escalas + **Editor Modular JSON** para criar ou sobrescrever fases customizadas.
-- **Audio & Visuais 100% Locais:** sintetizador procedural Web Audio API, shaders WebGL2/WebGL com fallback 2D, partículas HTML5 Canvas 60fps e fontes embutidas localmente.
-- **Save Automático:** sua run fica salva automaticamente e pode ser retomada a qualquer momento.
-
----
-
-## 📦 Download e Instalação
-
-Baixe os binários prontos na aba **[Releases](https://github.com/1155dosilicon/abyss-deck/releases)** ou compile localmente:
-
-### 🐧 Linux
-- **Executável único:** baixe `abyss-deck-1.0.0-linux-x86_64.AppImage`, marque como executável (`chmod +x`) e dê duplo clique.
-- **Instalação nativa no sistema (menu Iniciar + Área de Trabalho + comando `abyss-deck` sem prender terminal):**
-  ```bash
-  git clone https://github.com/1155dosilicon/abyss-deck.git
-  cd abyss-deck
-  npm install
-  npm run build:linux
-  npm run install:linux
-  ```
-  > Para desinstalar mantendo seus saves: `npm run uninstall:linux`
-
-### 🪟 Windows
-- **Executável portátil único:** baixe e execute `abyss-deck-1.0.0-win-x64.exe` (não precisa instalar).
-- **Versão ZIP portátil:** extraia `abyss-deck-1.0.0-win-x64.zip` e abra `Abyss Deck.exe`.
-
-### 🌐 Rodar em modo desenvolvimento (Desktop ou Navegador)
-```bash
-npm start          # abre em janela standalone (Electron)
-npm run start:web  # abre servidor HTTP local em http://localhost:8765 (ou ./play.sh)
-```
-
----
-
-## 🎮 Controles
+O balão sobre o inimigo mostra o próximo golpe dele. Bata com o elemento da fraqueza para esvaziar a Postura: em zero é **BREAK**, ele perde o turno e leva 50% mais dano.
 
 | Ação | Atalho |
 | :--- | :--- |
-| Jogar carta | Arrastar até o alvo, clicar ou teclas **`1`–`9`** |
-| Alternar alvo | Clique no inimigo ou **`Tab`** |
-| Disparar **Limit Break** (100%) | **`Q`** |
-| Encerrar turno | **`E`** ou **`Espaço`** |
-| Inspecionar baralho / pilhas | **`D`** (ou clique em Compra / Descarte / Esgotadas) |
-| Alternar tela cheia (app desktop) | **`F11`** ou **`Alt+Enter`** |
+| Jogar carta | Clicar, arrastar ou `1` a `9` |
+| Trocar o alvo | Clicar no inimigo ou `Tab` |
+| Usar o Limite | `Q` |
+| Encerrar o turno | `E` ou `Espaço` |
+| Ver o baralho | `D` |
+| Ver o mapa | `M` |
+| Opções | `Esc` |
+| Tela cheia (app) | `F11` ou `Alt+Enter` |
 
----
+## Rodar
 
-## 🏗️ Arquitetura e Desenvolvimento
+No Windows, dois cliques em `jogar.cmd`. Em qualquer sistema:
 
-O núcleo do jogo é escrito em **ES Modules puros** (zero build step para o motor do jogo), empacotado com **Electron** via protocolo privilegiado `app://abyss-deck` para manter a origem de save permanente e funcionamento 100% offline.
+```bash
+python jogar.py   # sobe o jogo e abre o navegador (precisa de Python 3)
+```
+
+Como app:
+
+```bash
+npm install
+npm start
+```
+
+Gerar os executáveis em `dist/`:
+
+```bash
+npm run build:linux   # .AppImage e .tar.gz
+npm run build:win     # .exe portátil e .zip
+```
+
+No Linux, `npm run install:linux` cria o atalho no menu e `npm run uninstall:linux` remove, mantendo os saves.
+
+## Por dentro
+
+JavaScript puro em módulos, sem etapa de build.
 
 ```text
-abyss-deck/
-├── index.html & styles.css      # Interface e estilos dark-fantasy
-├── electron/main.cjs            # Wrapper desktop standalone (protocolo app://, tela cheia, instância única)
-├── src/
-│   ├── data/                    # Heróis, cartas, inimigos, relíquias, poções, eventos, fases e dificuldades
-│   ├── engine/                  # Motor de combate, gerador de mapa, áudio procedural e persistência
-│   └── ui/                      # Renderização, física de cartas, partículas Canvas e shader WebGL
-├── assets/
-│   ├── img/                     # Sprites e cenários (.webp)
-│   └── fonts/                   # Fontes Cinzel e Rajdhani embutidas offline (.woff2)
-├── scripts/                     # Instalador/desinstalador Linux (menu, ícone, Área de Trabalho e PATH)
-└── tests/                       # Suíte de testes unitários e simulador de balanceamento por bot
+src/data/     heróis, cartas, inimigos, relíquias, poções, eventos e as 10 fases
+src/engine/   combate, mapa, som e save
+src/ui/       telas, cartas, ícones e efeitos
+assets/       sprites, cenários e fontes prontos para o jogo
+arte/         imagens originais e os scripts que geram os sprites e as fontes
+electron/     janela do app
+tests/        testes do motor e um bot que mede o equilíbrio
 ```
 
-### Scripts disponíveis
+Toda a arte fica numa grade só: um pixel do desenho é uma unidade da tela (`src/ui/tela.js`).
+
 ```bash
-npm test             # executa as 13 suítes de testes do motor, mapa e edições
-npm run balance      # bot joga runs completas e exibe taxas de vitória por herói
-npm run build:linux  # gera .AppImage e .tar.gz em dist/
-npm run build:win    # gera .exe portátil e .zip em dist/
-npm run build:all    # gera binários para Linux e Windows
+npm test                               # testes do motor e do mapa
+node tests/balance.mjs todos 400 hard  # o bot joga 400 partidas com cada herói
+python arte/ferramentas/fontes.py      # refaz as fontes
+python arte/ferramentas/pixelar.py     # refaz sprites e cenários (precisa de numpy e ImageMagick)
 ```
 
----
+Para testar uma fase direto: `index.html?fase=7&hero=guardian`.
 
-## 📄 Licença e Créditos de Terceiros
+## Licença
 
-- **Código-fonte:** distribuído sob a licença **[MIT](LICENSE)**.
-- **Fontes embutidas (`assets/fonts/`):** **Cinzel** (Natanael Gama) e **Rajdhani** (Indian Type Foundry), licenciadas sob a **SIL Open Font License 1.1 (OFL-1.1)** — detalhes em [assets/fonts/THIRD_PARTY_LICENSES.md](assets/fonts/THIRD_PARTY_LICENSES.md).
-- **Empacotamento Desktop:** **Electron** (MIT) e **electron-builder** (MIT).
+Código e fontes (Cripta e Abismo) sob [MIT](LICENSE). O app usa Electron e electron-builder, também MIT.

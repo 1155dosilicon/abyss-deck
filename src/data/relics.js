@@ -7,7 +7,7 @@ export const RELICS = [
     icon: 'relic_crimson',
     rarity: 'starter',
     price: 90,
-    desc: 'Inicia com +1 Força. A cada 3 ataques no mesmo turno, dispara corte de 5 em TODOS. Cura 5 HP ao vencer.',
+    desc: 'Inicia com +1 Força. A cada 3 ataques no mesmo turno, dispara corte de 5 em todos. Cura 5 HP ao vencer.',
     hook: {
       onCombatStart: [{ kind: 'status', status: 'strength', amount: 1 }],
       every3AttacksAoE: 5,
@@ -20,7 +20,7 @@ export const RELICS = [
     icon: 'relic_astral',
     rarity: 'starter',
     price: 90,
-    desc: 'Inicia com +20 LIMIT. Acertar fraquezas elementais concede +4 LIMIT extra.',
+    desc: 'Inicia com +20 Limite. Acertar fraquezas elementais concede +4 Limite extra.',
     hook: {
       onCombatStart: [{ kind: 'limit', amount: 20 }],
       weakHitLimit: 4,
@@ -55,7 +55,7 @@ export const RELICS = [
     icon: 'relic_whetstone',
     rarity: 'common',
     price: 70,
-    desc: 'Seu primeiro ataque em cada turno causa +4 de dano bônus.',
+    desc: 'Cada golpe do seu primeiro ataque no turno causa +4 de dano.',
     hook: { firstAttackBonus: 4 },
   },
   {
@@ -91,7 +91,7 @@ export const RELICS = [
     icon: 'relic_capacitor',
     rarity: 'uncommon',
     price: 110,
-    desc: 'A cada 4 cartas jogadas no mesmo turno, ganha +1 Energia.',
+    desc: 'A cada 4 cartas jogadas no mesmo turno, ganha +1 Mana.',
     hook: { every4CardsEnergy: 1 },
   },
   {
@@ -100,7 +100,7 @@ export const RELICS = [
     icon: 'relic_sun',
     rarity: 'rare',
     price: 120,
-    desc: '+1 Energia no primeiro turno de cada batalha.',
+    desc: '+1 Mana no primeiro turno de cada batalha.',
     hook: { onCombatStart: [{ kind: 'energy', amount: 1 }] },
   },
   {
@@ -109,7 +109,7 @@ export const RELICS = [
     icon: 'relic_horn',
     rarity: 'rare',
     price: 125,
-    desc: 'Sempre que QUEBRA um inimigo, ganha +20 LIMIT e +1 Força.',
+    desc: 'Sempre que quebra um inimigo, ganha +20 Limite e +1 Força.',
     hook: { onBreak: { limit: 20, strength: 1 } },
   },
   {
@@ -141,7 +141,7 @@ export const RELICS = [
     icon: 'relic_chronos',
     rarity: 'legendary',
     price: 165,
-    desc: 'Compra +1 carta extra em TODO turno!',
+    desc: 'Compra +1 carta extra em todo turno.',
     hook: { extraDraw: 1 },
   },
   {
@@ -150,31 +150,31 @@ export const RELICS = [
     icon: 'relic_crown',
     rarity: 'legendary',
     price: 180,
-    desc: '+1 Energia máxima permanente em todas as batalhas!',
+    desc: '+1 Mana máxima permanente em todas as batalhas.',
     hook: { extraMaxEnergy: 1 },
   },
   {
-    id: 'cracked_hourglass', name: 'Ampulheta Rachada', icon: 'relic_chronos', rarity: 'uncommon', price: 90,
+    id: 'cracked_hourglass', name: 'Ampulheta Rachada', icon: 'relic_ampulheta', rarity: 'uncommon', price: 90,
     desc: 'Compra +2 cartas no primeiro turno de cada combate.',
     hook: { onCombatStart: [{ kind: 'draw', amount: 2 }] },
   },
   {
-    id: 'blood_amulet', name: 'Amuleto de Sangue', icon: 'relic_crimson', rarity: 'common', price: 75,
+    id: 'blood_amulet', name: 'Amuleto de Sangue', icon: 'relic_amuleto', rarity: 'common', price: 75,
     desc: 'Todos os inimigos começam o combate com 3 Sangramento.',
     hook: { onCombatStart: [{ kind: 'enemyStatus', status: 'bleed', amount: 3 }] },
   },
   {
-    id: 'ash_lantern', name: 'Lanterna das Cinzas', icon: 'relic_sun', rarity: 'uncommon', price: 100,
-    desc: 'Sempre que QUEBRA um inimigo, recupera 3 HP.',
+    id: 'ash_lantern', name: 'Lanterna das Cinzas', icon: 'relic_lanterna', rarity: 'uncommon', price: 100,
+    desc: 'Sempre que quebra um inimigo, recupera 3 HP.',
     hook: { onBreak: { heal: 3 } },
   },
   {
-    id: 'dragon_scale', name: 'Escama de Dragão', icon: 'relic_iron', rarity: 'rare', price: 120,
+    id: 'dragon_scale', name: 'Escama de Dragão', icon: 'relic_escama', rarity: 'rare', price: 120,
     desc: 'Inicia cada combate com 3 de Armadura (Escudo no fim de cada turno).',
     hook: { onCombatStart: [{ kind: 'status', status: 'plated', amount: 3 }] },
   },
   {
-    id: 'eclipse_eye', name: 'Olho do Eclipse', icon: 'relic_astral', rarity: 'uncommon', price: 95,
+    id: 'eclipse_eye', name: 'Olho do Eclipse', icon: 'relic_olho', rarity: 'uncommon', price: 95,
     desc: 'Todos os inimigos começam o combate com 1 Vulnerável.',
     hook: { onCombatStart: [{ kind: 'enemyStatus', status: 'vulnerable', amount: 1 }] },
   },
