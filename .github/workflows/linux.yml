@@ -1,0 +1,78 @@
+# Gera a versão de Linux e abre o jogo de verdade em dois Ubuntus antes de liberar os arquivos.
+# Para usar: aba Actions > Linux > Run workflow. Os arquivos ficam em "Artifacts".
+name: Linux
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/linux.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  gerar:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx electron-builder --linux --publish never
+      - run: cd dist && sha256sum *.AppImage *.tar.gz | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            dist/*.AppImage
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+
+  testar:
+    needs: gerar
+    strategy:
+      fail-fast: false
+      matrix: { so: [ubuntu-22.04, ubuntu-24.04] }
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: linux }
+      - run: sha256sum -c SHA256SUMS.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick xdotool libfuse2* >/dev/null
+      - name: Abrir os dois formatos
+        run: |
+          chmod +x *.AppImage
+          mkdir solto && tar xzf *.tar.gz -C solto --strip-components=1
+          falhou=0
+          testa() { # nome, comando...
+            nome=$1; shift
+            echo "== $nome: verificação"
+            timeout 60 xvfb-run -a "$@" --smoke-test > "$nome.log" 2>&1; cod=$?
+            grep SMOKE "$nome.log" || tail -15 "$nome.log"
+            echo "saída $cod"; [ $cod = 0 ] && grep -q '"errors":\[\]' "$nome.log" || falhou=1
+            echo "== $nome: jogo aberto"
+            timeout 60 xvfb-run -a -s '-screen 0 1280x720x24' bash -c '
+              nome=$1; shift
+              "$@" > "$nome-jogo.log" 2>&1 & p=$!
+              sleep 9; import -window root "$nome-titulo.png"
+              xdotool mousemove 80 392 click 1; sleep 3; import -window root "$nome-mapa.png"
+              kill -0 $p && echo "continua aberto" || { echo "FECHOU SOZINHO"; tail -15 "$nome-jogo.log"; exit 1; }
+              kill $p' _ "$nome" "$@" || falhou=1
+          }
+          set +e
+          testa appimage ./*.AppImage
+          testa targz ./solto/jogar.sh
+          exit $falhou
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: teste-${{ matrix.so }}
+          path: |
+            *.log
+            *.png

@@ -68,7 +68,7 @@ npm start
 Gerar os executáveis em `dist/`:
 
 ```bash
-npm run build:linux   # .AppImage e .tar.gz
+npm run build:linux   # .AppImage e .tar.gz (no .tar.gz, abra pelo jogar.sh)
 npm run build:win     # .exe portátil e .zip
 ```
 
