@@ -18,6 +18,7 @@
     "check": "node scripts/agent-cli.mjs validate",
     "agent": "node scripts/agent-cli.mjs",
     "test": "node tests/engine.test.mjs",
+    "electron:cpu-antiga": "node scripts/extrair-electron.mjs",
     "smoke": "electron . --smoke-test",
     "balance": "node tests/balance.mjs",
     "build:linux": "electron-builder --linux",

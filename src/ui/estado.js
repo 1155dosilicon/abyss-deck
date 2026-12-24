@@ -45,12 +45,36 @@ export function showScreen(id) {
 }
 export const telaAtiva = (id) => $(id).classList.contains('ativa');
 
+/** Só a janela da frente recebe foco e clique; o resto fica inerte. */
+function isolarJanela() {
+  const abertas = [...document.querySelectorAll('.modal:not(.oculto)')];
+  document.querySelectorAll('.tela').forEach((t) => { t.inert = abertas.length > 0; });
+  abertas.forEach((m, i) => { m.inert = i < abertas.length - 1; });
+  return abertas.at(-1);
+}
+const focoAntes = new Map(); // janela → de onde veio quem abriu pelo teclado
+
 export function openModal(id) {
-  $(id).classList.remove('oculto');
+  const m = $(id);
+  if (m.classList.contains('oculto')) {
+    const el = document.activeElement;
+    focoAntes.set(id, el?.matches(':focus-visible') ? el : null);
+  }
+  m.classList.remove('oculto');
+  isolarJanela();
+  if (!m.inert && !m.contains(document.activeElement)) m.firstElementChild.focus({ preventScroll: true });
   esconderDica();
 }
 export function closeModal(id) {
-  $(id).classList.add('oculto');
+  const m = $(id);
+  const estava = !m.classList.contains('oculto');
+  m.classList.add('oculto');
+  if (estava) {
+    const frente = isolarJanela();
+    const volta = focoAntes.get(id);
+    if (volta?.isConnected) volta.focus({ preventScroll: true });
+    else frente?.firstElementChild.focus({ preventScroll: true });
+  }
   esconderDica();
 }
 export const modalAberto = () => document.querySelector('.modal:not(.oculto)');

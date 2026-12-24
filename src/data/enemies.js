@@ -217,7 +217,7 @@ export const ENEMIES = [
     id: 'goblin_brute', name: 'Goblin Brutamontes', faction: 'goblin', tier: 'elite',
     sprite: 'assets/img/goblin_brute.png',
     maxHp: 82, maxPosture: 5, weaknesses: ['fire', 'lightning'],
-    trait: { skillFury: 1, icon: 'fury', name: 'Odeia Covardes', desc: 'Ganha +1 Força sempre que você joga uma Habilidade. Ataque.' },
+    trait: { skillFury: 1, icon: 'fury', name: 'Odeia Covardes', desc: 'Ganha +1 Força sempre que você joga uma Habilidade, menos em BREAK. Ataque.' },
     intents: [
       { kind: 'attack', value: 13, label: 'Tacape', desc: 'Pancada pesada.' },
       { kind: 'attack', value: 6, hits: 2, label: 'Socos', desc: '2 golpes.' },
@@ -239,8 +239,8 @@ export const ENEMIES = [
   {
     id: 'obsidian_golem', name: 'Golem de Obsidiana', faction: 'construct', tier: 'elite',
     sprite: 'assets/img/obsidian_golem.png',
-    maxHp: 104, maxPosture: 6, weaknesses: ['lightning', 'arcane'],
-    trait: { thorns: 2, icon: 'thorns', name: 'Casca Cortante', desc: 'Cada carta de Ataque que o acerta causa 2 de dano em você. Prefira golpes fortes.' },
+    maxHp: 100, maxPosture: 6, weaknesses: ['lightning', 'arcane'],
+    trait: { thorns: 2, icon: 'thorns', name: 'Casca Cortante', desc: 'Cada carta de Ataque que o acerta causa 2 de dano em você, menos em BREAK. Prefira golpes fortes.' },
     intents: [
       { kind: 'attack', value: 15, label: 'Punho Vítreo', desc: 'Impacto pesado.' },
       { kind: 'block', value: 14, buff: { status: 'thorns', value: 1 }, label: 'Lascas', desc: '+14 Escudo e +1 Espinhos.' },
@@ -262,7 +262,7 @@ export const ENEMIES = [
   {
     id: 'void_knight', name: 'Cavaleiro do Vazio', faction: 'demon', tier: 'elite',
     sprite: 'assets/img/void_knight.png',
-    maxHp: 128, maxPosture: 6, weaknesses: ['ice', 'fire'],
+    maxHp: 128, maxPosture: 8, weaknesses: ['ice', 'fire', 'slash'],
     trait: { scripted: true, icon: 'warn', name: 'Execução Anunciada', desc: 'Todo terceiro golpe é devastador. Guarde Escudo ou o BREAK para ele.' },
     intents: [
       { kind: 'block', value: 14, buff: { status: 'strength', value: 2 }, label: 'Postura do Vazio', desc: '+14 Escudo e +2 Força.' },

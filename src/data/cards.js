@@ -266,18 +266,19 @@ export const CARDS = [
     hero: 'swordsman',
     art: 'iaijutsu',
     fx: 'slash',
+    exhaust: true,
     effects: [
       { kind: 'damage', amount: 5 },
       { kind: 'draw', amount: 1 },
     ],
-    desc: 'Causa {dmg:5} de Corte e compra 1 carta.',
+    desc: 'Causa {dmg:5} de Corte e compra 1 carta. Esgota.',
     upgrade: {
       name: 'Saque Relâmpago+',
       effects: [
         { kind: 'damage', amount: 8 },
         { kind: 'draw', amount: 1 },
       ],
-      desc: 'Causa {dmg:8} de Corte e compra 1 carta.',
+      desc: 'Causa {dmg:8} de Corte e compra 1 carta. Esgota.',
     },
   },
   {
@@ -413,11 +414,11 @@ export const CARDS = [
     art: 'phantom_combo',
     fx: 'slash',
     effects: [{ kind: 'damage', amount: 4, hits: 4 }],
-    desc: 'Ataca 4× causando {dmg:4} de Corte cada (destrói Postura).',
+    desc: 'Ataca 4× causando {dmg:4} de Corte cada.',
     upgrade: {
       name: 'Dança das Sombras+',
       effects: [{ kind: 'damage', amount: 6, hits: 4 }],
-      desc: 'Ataca 4× causando {dmg:6} de Corte cada (destrói Postura).',
+      desc: 'Ataca 4× causando {dmg:6} de Corte cada.',
     },
   },
   {
@@ -431,13 +432,13 @@ export const CARDS = [
     hero: 'swordsman',
     art: 'tiger_stance',
     fx: 'buff',
-    effects: [{ kind: 'status', status: 'comboMaster', amount: 1, target: 'self' }],
-    desc: 'Poder: A cada 3 ataques no mesmo turno, +1 Mana e +1 Força.',
+    effects: [{ kind: 'status', status: 'strength', amount: 1, target: 'self' }, { kind: 'status', status: 'comboMaster', amount: 1, target: 'self' }],
+    desc: 'Poder: +1 Força. A cada 3 ataques no mesmo turno, +1 Mana e +1 Força.',
     upgrade: {
       name: 'Postura do Tigre+',
       cost: 0,
-      effects: [{ kind: 'status', status: 'comboMaster', amount: 1, target: 'self' }],
-      desc: 'Poder: A cada 3 ataques no mesmo turno, +1 Mana e +1 Força.',
+      effects: [{ kind: 'status', status: 'strength', amount: 1, target: 'self' }, { kind: 'status', status: 'comboMaster', amount: 1, target: 'self' }],
+      desc: 'Poder: +1 Força. A cada 3 ataques no mesmo turno, +1 Mana e +1 Força.',
     },
   },
 
@@ -564,7 +565,7 @@ export const CARDS = [
   {
     id: 'inferno_wave',
     name: 'Onda Infernal',
-    cost: 2,
+    cost: 1,
     type: 'attack',
     element: 'fire',
     target: 'all',
@@ -573,17 +574,17 @@ export const CARDS = [
     art: 'inferno_wave',
     fx: 'fire',
     effects: [
-      { kind: 'damage', amount: 11 },
-      { kind: 'status', status: 'burn', amount: 4, target: 'all' },
+      { kind: 'damage', amount: 8 },
+      { kind: 'status', status: 'burn', amount: 3, target: 'all' },
     ],
-    desc: 'Causa {dmg:11} de Fogo em todos e +4 Queimadura.',
+    desc: 'Causa {dmg:8} de Fogo em todos e +3 Queimadura.',
     upgrade: {
       name: 'Onda Infernal+',
       effects: [
-        { kind: 'damage', amount: 15 },
-        { kind: 'status', status: 'burn', amount: 6, target: 'all' },
+        { kind: 'damage', amount: 11 },
+        { kind: 'status', status: 'burn', amount: 5, target: 'all' },
       ],
-      desc: 'Causa {dmg:15} de Fogo em todos e +6 Queimadura.',
+      desc: 'Causa {dmg:11} de Fogo em todos e +5 Queimadura.',
     },
   },
   {
@@ -678,18 +679,16 @@ export const CARDS = [
     exhaust: true,
     effects: [
       { kind: 'energy', amount: 1 },
-      { kind: 'draw', amount: 1 },
-      { kind: 'limit', amount: 6 },
+      { kind: 'limit', amount: 10 },
     ],
-    desc: '+1 Mana, compra 1 carta e +6 Limite. Esgota.',
+    desc: '+1 Mana e +10 Limite. Esgota.',
     upgrade: {
       name: 'Surto de Mana+',
       effects: [
         { kind: 'energy', amount: 2 },
-        { kind: 'draw', amount: 1 },
-        { kind: 'limit', amount: 10 },
+        { kind: 'limit', amount: 14 },
       ],
-      desc: '+2 Mana, compra 1 carta e +10 Limite. Esgota.',
+      desc: '+2 Mana e +14 Limite. Esgota.',
     },
   },
   {
@@ -704,19 +703,19 @@ export const CARDS = [
     art: 'prism_barrage',
     fx: 'arcane',
     effects: [
-      { kind: 'damage', amount: 6, element: 'fire' },
-      { kind: 'damage', amount: 6, element: 'ice' },
-      { kind: 'damage', amount: 6, element: 'lightning' },
+      { kind: 'damage', amount: 8, element: 'fire' },
+      { kind: 'damage', amount: 8, element: 'ice' },
+      { kind: 'damage', amount: 8, element: 'lightning' },
     ],
-    desc: 'Causa {dmg:6:fire} Fogo, {dmg:6:ice} Gelo e {dmg:6:lightning} Raio.',
+    desc: 'Causa {dmg:8:fire} Fogo, {dmg:8:ice} Gelo e {dmg:8:lightning} Raio.',
     upgrade: {
       name: 'Prisma Triplo+',
       effects: [
-        { kind: 'damage', amount: 9, element: 'fire' },
-        { kind: 'damage', amount: 9, element: 'ice' },
-        { kind: 'damage', amount: 9, element: 'lightning' },
+        { kind: 'damage', amount: 11, element: 'fire' },
+        { kind: 'damage', amount: 11, element: 'ice' },
+        { kind: 'damage', amount: 11, element: 'lightning' },
       ],
-      desc: 'Causa {dmg:9:fire} Fogo, {dmg:9:ice} Gelo e {dmg:9:lightning} Raio.',
+      desc: 'Causa {dmg:11:fire} Fogo, {dmg:11:ice} Gelo e {dmg:11:lightning} Raio.',
     },
   },
   {
@@ -742,7 +741,7 @@ export const CARDS = [
   {
     id: 'astral_meteor',
     name: 'Meteoro Astral',
-    cost: 3,
+    cost: 2,
     type: 'attack',
     element: 'arcane',
     target: 'all',
@@ -771,7 +770,7 @@ export const CARDS = [
   {
     id: 'iron_fortress',
     name: 'Muralha Rúnica',
-    cost: 2,
+    cost: 1,
     type: 'skill',
     element: 'none',
     target: 'self',
@@ -779,12 +778,12 @@ export const CARDS = [
     hero: 'any',
     art: 'iron_fortress',
     fx: 'shield',
-    effects: [{ kind: 'block', amount: 15 }],
-    desc: 'Ganha {blk:15} de Escudo.',
+    effects: [{ kind: 'block', amount: 10 }],
+    desc: 'Ganha {blk:10} de Escudo.',
     upgrade: {
       name: 'Muralha Rúnica+',
-      effects: [{ kind: 'block', amount: 21 }],
-      desc: 'Ganha {blk:21} de Escudo.',
+      effects: [{ kind: 'block', amount: 14 }],
+      desc: 'Ganha {blk:14} de Escudo.',
     },
   },
   {
@@ -996,17 +995,14 @@ export const CARDS = [
     exhaust: true,
     effects: [
       { kind: 'status', status: 'vulnerable', amount: 2, target: 'enemy' },
-      { kind: 'draw', amount: 1 },
     ],
-    desc: 'Aplica 2 Vulnerável e compra 1 carta. Esgota.',
+    desc: 'Aplica 2 Vulnerável. Esgota.',
     upgrade: {
       name: 'Finta Tática+',
-      exhaust: false,
       effects: [
-        { kind: 'status', status: 'vulnerable', amount: 2, target: 'enemy' },
-        { kind: 'draw', amount: 1 },
+        { kind: 'status', status: 'vulnerable', amount: 3, target: 'enemy' },
       ],
-      desc: 'Aplica 2 Vulnerável e compra 1 carta.',
+      desc: 'Aplica 3 Vulnerável. Esgota.',
     },
   },
   {
@@ -1022,17 +1018,17 @@ export const CARDS = [
     fx: 'heal',
     exhaust: true,
     effects: [
-      { kind: 'heal', amount: 12 },
+      { kind: 'heal', amount: 9 },
       { kind: 'block', amount: 6 },
     ],
-    desc: 'Cura 12 HP e ganha {blk:6} Escudo. Esgota.',
+    desc: 'Cura 9 HP e ganha {blk:6} Escudo. Esgota.',
     upgrade: {
       name: 'Elixir de Cerejeira+',
       effects: [
-        { kind: 'heal', amount: 18 },
+        { kind: 'heal', amount: 14 },
         { kind: 'block', amount: 9 },
       ],
-      desc: 'Cura 18 HP e ganha {blk:9} Escudo. Esgota.',
+      desc: 'Cura 14 HP e ganha {blk:9} Escudo. Esgota.',
     },
   },
   {
@@ -1077,19 +1073,19 @@ export const CARDS = [
     fx: 'arcane',
     exhaust: true,
     effects: [
-      { kind: 'selfDamage', amount: 4 },
+      { kind: 'selfDamage', amount: 6 },
       { kind: 'energy', amount: 2 },
-      { kind: 'draw', amount: 2 },
+      { kind: 'draw', amount: 1 },
     ],
-    desc: 'Perde 4 HP. +2 Mana e compra 2 cartas. Esgota.',
+    desc: 'Perde 6 HP. +2 Mana e compra 1 carta. Esgota.',
     upgrade: {
       name: 'Pacto Abissal+',
       effects: [
-        { kind: 'selfDamage', amount: 3 },
+        { kind: 'selfDamage', amount: 5 },
         { kind: 'energy', amount: 2 },
-        { kind: 'draw', amount: 3 },
+        { kind: 'draw', amount: 2 },
       ],
-      desc: 'Perde 3 HP. +2 Mana e compra 3 cartas. Esgota.',
+      desc: 'Perde 5 HP. +2 Mana e compra 2 cartas. Esgota.',
     },
   },
   {
@@ -1105,24 +1101,24 @@ export const CARDS = [
     fx: 'buff',
     exhaust: true,
     effects: [
-      { kind: 'limit', amount: 35 },
-      { kind: 'draw', amount: 2 },
+      { kind: 'limit', amount: 25 },
+      { kind: 'draw', amount: 1 },
     ],
-    desc: '+35 Limite e compra 2 cartas. Esgota.',
+    desc: '+25 Limite e compra 1 carta. Esgota.',
     upgrade: {
       name: 'Sobrecarga+',
       effects: [
-        { kind: 'limit', amount: 50 },
-        { kind: 'draw', amount: 2 },
+        { kind: 'limit', amount: 40 },
+        { kind: 'draw', amount: 1 },
         { kind: 'energy', amount: 1 },
       ],
-      desc: '+50 Limite, +1 Mana e compra 2 cartas. Esgota.',
+      desc: '+40 Limite, +1 Mana e compra 1 carta. Esgota.',
     },
   },
   {
     id: 'break_execution',
     name: 'Golpe de Execução',
-    cost: 2,
+    cost: 1,
     type: 'attack',
     element: 'slash',
     target: 'enemy',
@@ -1130,12 +1126,16 @@ export const CARDS = [
     hero: 'any',
     art: 'execution',
     fx: 'ult',
-    effects: [{ kind: 'damage', amount: 15, breakBonus: 20 }],
-    desc: 'Causa {dmg:15:slash:20} de Corte (+20 se alvo em BREAK).',
+    effects: [
+      { kind: 'damage', amount: 10, breakBonus: 16 },
+    ],
+    desc: 'Causa {dmg:10:slash:16} de Corte (+16 se alvo em BREAK).',
     upgrade: {
       name: 'Golpe de Execução+',
-      effects: [{ kind: 'damage', amount: 20, breakBonus: 28 }],
-      desc: 'Causa {dmg:20:slash:28} de Corte (+28 se alvo em BREAK).',
+      effects: [
+        { kind: 'damage', amount: 14, breakBonus: 22 },
+      ],
+      desc: 'Causa {dmg:14:slash:22} de Corte (+22 se alvo em BREAK).',
     },
   },
   {
@@ -1150,19 +1150,19 @@ export const CARDS = [
     art: 'eclipse_blade',
     fx: 'ult',
     effects: [
-      { kind: 'damage', amount: 16 },
+      { kind: 'damage', amount: 13 },
       { kind: 'status', status: 'vulnerable', amount: 2, target: 'enemy' },
       { kind: 'draw', amount: 1 },
     ],
-    desc: 'Causa {dmg:16} Arcano, 2 Vulnerável e compra 1 carta.',
+    desc: 'Causa {dmg:13} Arcano, 2 Vulnerável e compra 1 carta.',
     upgrade: {
       name: 'Lâmina do Eclipse+',
       effects: [
-        { kind: 'damage', amount: 23 },
+        { kind: 'damage', amount: 19 },
         { kind: 'status', status: 'vulnerable', amount: 3, target: 'enemy' },
         { kind: 'draw', amount: 1 },
       ],
-      desc: 'Causa {dmg:23} Arcano, 3 Vulnerável e compra 1 carta.',
+      desc: 'Causa {dmg:19} Arcano, 3 Vulnerável e compra 1 carta.',
     },
   },
   {
@@ -1177,19 +1177,19 @@ export const CARDS = [
     art: 'absolute_zero',
     fx: 'ice',
     effects: [
-      { kind: 'damage', amount: 17 },
+      { kind: 'damage', amount: 14 },
       { kind: 'status', status: 'weak', amount: 2, target: 'all' },
-      { kind: 'block', amount: 12 },
+      { kind: 'block', amount: 9 },
     ],
-    desc: 'Causa {dmg:17} Gelo em todos, 2 Fraqueza e +{blk:12} Escudo.',
+    desc: 'Causa {dmg:14} Gelo em todos, 2 Fraqueza e +{blk:9} Escudo.',
     upgrade: {
       name: 'Zero Absoluto+',
       effects: [
-        { kind: 'damage', amount: 24 },
+        { kind: 'damage', amount: 20 },
         { kind: 'status', status: 'weak', amount: 3, target: 'all' },
-        { kind: 'block', amount: 16 },
+        { kind: 'block', amount: 13 },
       ],
-      desc: 'Causa {dmg:24} Gelo em todos, 3 Fraqueza e +{blk:16} Escudo.',
+      desc: 'Causa {dmg:20} Gelo em todos, 3 Fraqueza e +{blk:13} Escudo.',
     },
   },
 
@@ -1205,9 +1205,9 @@ export const CARDS = [
     hero: 'swordsman',
     art: 'veu_navalhas',
     fx: 'shield',
-    effects: [{ kind: 'block', amount: 6 }, { kind: 'status', status: 'bleed', amount: 2, target: 'all' }],
-    desc: 'Ganha {blk:6} Escudo e aplica 2 Sangramento em todos.',
-    upgrade: { name: 'Véu de Navalhas+', effects: [{ kind: 'block', amount: 8 }, { kind: 'status', status: 'bleed', amount: 3, target: 'all' }], desc: 'Ganha {blk:8} Escudo e aplica 3 Sangramento em todos.' },
+    effects: [{ kind: 'block', amount: 8 }, { kind: 'status', status: 'bleed', amount: 3, target: 'all' }],
+    desc: 'Ganha {blk:8} Escudo e aplica 3 Sangramento em todos.',
+    upgrade: { name: 'Véu de Navalhas+', effects: [{ kind: 'block', amount: 11 }, { kind: 'status', status: 'bleed', amount: 5, target: 'all' }], desc: 'Ganha {blk:11} Escudo e aplica 5 Sangramento em todos.' },
   },
   {
     id: 'frenzy_cut',
@@ -1236,9 +1236,9 @@ export const CARDS = [
     art: 'ritual',
     fx: 'ult',
     exhaust: true,
-    effects: [{ kind: 'doubleStatus', status: 'bleed', target: 'enemy' }, { kind: 'draw', amount: 1 }],
-    desc: 'dobra o Sangramento do alvo e compra 1 carta. Esgota.',
-    upgrade: { name: 'Ritual Escarlate+', effects: [{ kind: 'status', status: 'bleed', amount: 3, target: 'enemy' }, { kind: 'doubleStatus', status: 'bleed', target: 'enemy' }, { kind: 'draw', amount: 1 }], desc: '+3 Sangramento, dobra o total e compra 1 carta. Esgota.' },
+    effects: [{ kind: 'status', status: 'bleed', amount: 3, target: 'enemy' }, { kind: 'doubleStatus', status: 'bleed', target: 'enemy' }, { kind: 'draw', amount: 1 }],
+    desc: '+3 Sangramento, dobra o total e compra 1 carta. Esgota.',
+    upgrade: { name: 'Ritual Escarlate+', effects: [{ kind: 'status', status: 'bleed', amount: 6, target: 'enemy' }, { kind: 'doubleStatus', status: 'bleed', target: 'enemy' }, { kind: 'draw', amount: 1 }], desc: '+6 Sangramento, dobra o total e compra 1 carta. Esgota.' },
   },
   {
     id: 'prism_ward',
@@ -1281,9 +1281,21 @@ export const CARDS = [
     hero: 'arcanist',
     art: 'colapso',
     fx: 'ice',
-    effects: [{ kind: 'damage', amount: 6 }, { kind: 'detonateStatus', status: 'burn', multiplier: 2, target: 'enemy' }],
-    desc: 'Causa {dmg:6} de Gelo e detona a Queimadura por 2× dano.',
-    upgrade: { name: 'Colapso Térmico+', effects: [{ kind: 'damage', amount: 9 }, { kind: 'detonateStatus', status: 'burn', multiplier: 3, target: 'enemy' }], desc: 'Causa {dmg:9} de Gelo e detona a Queimadura por 3× dano.' },
+    effects: [
+      { kind: 'damage', amount: 8 },
+      { kind: 'status', status: 'burn', amount: 3, target: 'enemy' },
+      { kind: 'detonateStatus', status: 'burn', multiplier: 2, target: 'enemy' },
+    ],
+    desc: 'Causa {dmg:8} de Gelo, +3 Queimadura e detona o total por 2× dano.',
+    upgrade: {
+      name: 'Colapso Térmico+',
+      effects: [
+        { kind: 'damage', amount: 11 },
+        { kind: 'status', status: 'burn', amount: 4, target: 'enemy' },
+        { kind: 'detonateStatus', status: 'burn', multiplier: 3, target: 'enemy' },
+      ],
+      desc: 'Causa {dmg:11} de Gelo, +4 Queimadura e detona o total por 3× dano.',
+    },
   },
   {
     id: 'spiked_guard',
@@ -1312,9 +1324,19 @@ export const CARDS = [
     hero: 'guardian',
     art: 'terremoto',
     fx: 'ult',
-    effects: [{ kind: 'damage', amount: 10 }, { kind: 'postureDamage', amount: 1, target: 'all' }],
-    desc: 'Causa {dmg:10} de Corte e -1 Postura em todos.',
-    upgrade: { name: 'Terremoto Rúnico+', effects: [{ kind: 'damage', amount: 14 }, { kind: 'postureDamage', amount: 2, target: 'all' }], desc: 'Causa {dmg:14} de Corte e -2 Postura em todos.' },
+    effects: [
+      { kind: 'damage', amount: 14 },
+      { kind: 'postureDamage', amount: 1, target: 'all' },
+    ],
+    desc: 'Causa {dmg:14} de Corte e -1 Postura em todos.',
+    upgrade: {
+      name: 'Terremoto Rúnico+',
+      effects: [
+        { kind: 'damage', amount: 19 },
+        { kind: 'postureDamage', amount: 2, target: 'all' },
+      ],
+      desc: 'Causa {dmg:19} de Corte e -2 Postura em todos.',
+    },
   },
   {
     id: 'living_fortress',

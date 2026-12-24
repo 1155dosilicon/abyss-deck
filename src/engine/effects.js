@@ -35,8 +35,12 @@ export function blockWithEdition(amount, cardType, edition = 'base') {
   return Math.floor((amount + (ed.flatBonus || 0)) * (ed.mult || 1));
 }
 
-/** Evita sortear edições que não fariam nada na carta (ex.: Holo em carta sem dano nem Escudo). */
+/**
+ * Evita sortear edições que não fariam nada na carta (ex.: Holo em carta sem dano nem Escudo).
+ * Rúnica também não sai em carta que chega a custo 0 sozinha, nem em carta que compra sem Esgotar: custo 0 com compra gira o baralho sem fim.
+ */
 export function usefulEdition(card, edition) {
+  if (edition === 'runic') return (card.upgrade?.cost ?? card.cost) > 0 && (card.exhaust || !card.effects.some((e) => e.kind === 'draw')) ? edition : 'base';
   if (edition !== 'foil' && edition !== 'holo') return edition;
   return card.effects.some((e) => ['damage', 'damageFromBlock', 'block'].includes(e.kind)) ? edition : 'base';
 }
@@ -63,6 +67,18 @@ export function drawCards(combat, count, rng = Math.random) {
     }
   }
   return drawn;
+}
+
+/** Multiplicador contra inimigo em BREAK, já com a Manopla da Ruína. */
+function passoDoBreak(combat) {
+  const extra = getRelicObjs(combat.run).reduce((a, r) => a + (r.hook?.breakBonusPct || 0), 0);
+  return {
+    kind: 'mult',
+    label: extra > 0 ? 'BREAK + Manopla' : 'BREAK!',
+    value: Number((1.5 + extra).toFixed(2)),
+    relicId: extra > 0 ? 'shatter_gauntlet' : null,
+    color: '#f5cf6a',
+  };
 }
 
 export function computeDamageBreakdown(rawAmount, element, combat, targetEnemy = null, opts = 0) {
@@ -116,23 +132,16 @@ export function computeDamageBreakdown(rawAmount, element, combat, targetEnemy =
       steps.push({ kind: 'mult', label: 'Vulnerável', value: 1.5, color: '#d0463a' });
     }
     if (targetEnemy.broken) {
-      const bonusRelic = getRelicObjs(combat.run).reduce((a, r) => a + (r.hook?.breakBonusPct || 0), 0);
-      const bMult = Number((1.5 + bonusRelic).toFixed(2));
-      mult *= bMult;
-      steps.push({
-        kind: 'mult',
-        label: bonusRelic > 0 ? 'BREAK + Manopla' : 'BREAK!',
-        value: bMult,
-        relicId: bonusRelic > 0 ? 'shatter_gauntlet' : null,
-        color: '#f5cf6a',
-      });
+      const passo = passoDoBreak(combat);
+      mult *= passo.value;
+      steps.push(passo);
     } else if (element && element !== 'none' && targetEnemy.weaknesses.includes(element)) {
       mult *= 1.25;
       steps.push({ kind: 'mult', label: 'Fraqueza', value: 1.25, color: '#f5cf6a' });
     }
   }
 
-  const total = Math.max(0, Math.floor(base * mult));
+  const total = Math.max(0, Math.floor(base * mult + 1e-6)); // 1e-6: 1.5 × 1.9 dá 2.8499…;
   return { base, mult: Number(mult.toFixed(2)), total, steps };
 }
 
@@ -223,8 +232,8 @@ export function applyDamageToEnemy(combat, enemy, amount, element, events, opts 
     let m = 1;
     const steps = [{ kind: 'base', label: 'Detonação', value: amount }];
     if (enemy.status.vulnerable > 0) { m *= 1.5; steps.push({ kind: 'mult', label: 'Vulnerável', value: 1.5, color: '#d0463a' }); }
-    if (enemy.broken) { m *= 1.5; steps.push({ kind: 'mult', label: 'BREAK!', value: 1.5, color: '#f5cf6a' }); }
-    dmg = Math.max(0, Math.floor(amount * m));
+    if (enemy.broken) { const passo = passoDoBreak(combat); m *= passo.value; steps.push(passo); }
+    dmg = Math.max(0, Math.floor(amount * m + 1e-6));
     breakdown = { base: amount, mult: Number(m.toFixed(2)), total: dmg, steps };
   } else {
     breakdown = computeDamageBreakdown(amount, element, combat, enemy, opts);

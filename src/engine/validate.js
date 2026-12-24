@@ -101,6 +101,9 @@ export function validateCatalog({ fileExists = null } = {}) {
       if (v.effects.some((e) => e.kind === 'energy') && !v.exhaust) {
         errors.push(`${ctx}: gera Mana mas não tem exhaust: true`);
       }
+      if (v.cost === 0 && v.effects.some((e) => e.kind === 'draw') && !v.exhaust) {
+        errors.push(`${ctx}: custa 0 e compra carta mas não tem exhaust: true`);
+      }
     }
   }
 

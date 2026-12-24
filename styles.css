@@ -15,7 +15,7 @@ button:disabled { cursor: default; }
 b, strong { font-weight: 700; }
 h1, h2 { font-family: Abismo, Cripta, monospace; font-weight: 400; text-transform: uppercase; color: var(--luz); }
 h2 { font-size: 1rem; line-height: 1.75rem; }
-small { font-size: 1rem; color: var(--nevoa); font-weight: 400; }
+small { font-size: 1rem; color: var(--aco); font-weight: 400; }
 img, canvas { image-rendering: pixelated; }
 :focus-visible { outline: .125rem solid var(--sol); outline-offset: .125rem; }
 .oculto { display: none !important; }
@@ -46,7 +46,6 @@ button.chip:hover { background: var(--pedra); }
 .titulo-lado { flex: none; width: 24.5rem; display: flex; flex-direction: column; justify-content: center; padding-left: 2.5rem; background: var(--preto); box-shadow: .125rem 0 var(--pedra), .375rem 0 var(--preto); }
 .titulo-lado h1 { font-size: 4rem; line-height: 5.75rem; text-shadow: 0 .5rem var(--vinho); }
 .titulo-lado > p { margin: 1rem 0 1.75rem; }
-.titulo-lado .menu small { color: var(--aco); }
 .titulo-lado .recorde { color: var(--aco); margin: 1.5rem 0 0; min-height: 1.25rem; }
 .titulo-cena { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .herois { display: flex; align-items: flex-end; justify-content: center; }
@@ -73,6 +72,11 @@ button.chip:hover { background: var(--pedra); }
 .pocao.vazia::before { content: ''; width: .625rem; height: .25rem; background: var(--pedra); }
 .reliquias { display: inline-flex; flex-wrap: wrap; gap: .375rem; }
 .reliquia { height: 1.75rem; display: grid; place-items: center; }
+/* No mapa elas ficam numa linha só: com muitas, uma sobe em cima da outra. */
+.topo > div { min-width: 0; }
+.topo .reliquias { flex-wrap: nowrap; min-width: 0; }
+.topo .reliquia { flex: 0 1 auto; min-width: 0; justify-items: start; }
+.topo .chip, .topo .botao, .topo .pocoes { flex: none; }
 .afixo { display: inline-flex; align-items: center; gap: .375rem; margin-right: .75rem; color: var(--coral); }
 
 /* Mapa */
@@ -286,7 +290,7 @@ button.chip:hover { background: var(--pedra); }
 
 /* Janelas */
 .modal { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; background: #0d0b14d0; }
-.modal > .quadro { padding: 1.25rem 1.75rem; }
+.modal > .quadro { padding: 1.25rem 1.75rem; outline: none; }
 .janela { width: 67.5rem; max-height: calc(100vh - 2rem); overflow-y: auto; scrollbar-color: var(--cinza) var(--noite); }
 .janela header { display: flex; align-items: center; gap: .75rem; margin-bottom: .625rem; }
 .janela header h2 { flex: 1; }

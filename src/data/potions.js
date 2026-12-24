@@ -38,7 +38,7 @@ export const POTIONS = [
     price: 48,
     target: 'all',
     fx: 'lightning',
-    desc: 'Reduz 2 de Postura em todos os inimigos (quebra escudos).',
+    desc: 'Reduz 2 de Postura em todos os inimigos.',
     effects: [{ kind: 'postureDamage', amount: 2, target: 'all' }],
   },
   {

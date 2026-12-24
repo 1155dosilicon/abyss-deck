@@ -5,8 +5,8 @@
 import { DIFFICULTY_MAP } from '../data/difficulty.js';
 
 export const NIVEL_MIN = 0;
-export const NIVEL_MAX = 12;
-export const NIVEL_INICIAL = 5;
+export const NIVEL_MAX = 13;
+export const NIVEL_INICIAL = 6;
 
 const limitar = (n) => Math.min(NIVEL_MAX, Math.max(NIVEL_MIN, n));
 export const lerNivel = (n) => (Number.isFinite(n) ? limitar(n) : NIVEL_INICIAL);
@@ -34,6 +34,6 @@ export function ajustarAposLuta(run, stage, danoSofrido) {
 /** Nível em que a próxima descida começa. Cair cedo afrouxa mais do que cair no chefe final. */
 export function nivelAposRun(run, venceu) {
   const n = lerNivel(run.nivel);
-  if (venceu) return limitar(n + 1);
+  if (venceu) return limitar(n + 1.25);
   return limitar(n - (run.floor <= 4 ? 1.5 : run.floor <= 7 ? 1 : 0.5));
 }

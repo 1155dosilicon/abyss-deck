@@ -20,7 +20,7 @@ src/engine/            Motor puro (100% Node.js / headless, ZERO acesso a DOM)
   rng.js               PRNG determinístico LCG (`createRng`, `seedFrom`, `combatRng`, `shuffle`, `pick`)
   status.js            Fonte única de verdade de status (`STATUS_DEFS`, `VALID_STATUSES`)
   enemy.js             Instanciação, intenções e estimativa de dano inimigo
-  adapt.js             Dificuldade Sob medida: `run.nivel` (0 a 12), `escalaDaRun`, `ajustarAposLuta`, `nivelAposRun`
+  adapt.js             Dificuldade Sob medida: `run.nivel` (0 a 13), `escalaDaRun`, `ajustarAposLuta`, `nivelAposRun`
   effects.js           `EFFECT_HANDLERS`, cálculo de dano/postura, `VALID_RELIC_HOOKS`
   rewards.js           Recompensas pós-combate e estoque de loja
   events.js            Regras puras dos eventos de parada (`EVENT_ACTIONS`, `resolveEventChoice`)
@@ -51,7 +51,7 @@ electron/main.cjs      Casca desktop + `--smoke-test` + flags `--fase= --hero= -
 
 1. **Motor 100% puro e determinístico:** nada em `src/engine/` (exceto `audio.js` e `storage.js`) pode acessar `window`, `document` ou `Math.random()` sem receber/usar PRNG. Todo combate deve ser reproduzível por `seed + actionLog` via `replayCombat()`.
 2. **Estado serializável:** `combat` e `run` não devem conter funções nem referências circulares — `previewCardImpact` e `previewIncomingDamage` dependem de `structuredClone`.
-3. **Sem combos infinitos:** toda carta com efeito `{ kind: 'energy' }` (base ou `+`) **precisa** ter `exhaust: true`.
+3. **Sem combos infinitos:** toda carta com efeito `{ kind: 'energy' }` (base ou `+`) **precisa** ter `exhaust: true`. O mesmo vale para carta de custo 0 com `{ kind: 'draw' }`, e a edição Rúnica nunca sai em carta que compra sem Esgotar (`usefulEdition`).
 4. **Sem pulo de alvo:** golpes que matam o inimigo no meio da carta não saltam para o vizinho.
 5. **10 fases fechadas:** chefes nas fases 4, 7 e 10; todo inimigo definido em `enemies.js` deve aparecer em pelo menos uma fase.
 6. **Fonte única de verdade:**
@@ -99,5 +99,5 @@ No console do navegador/Electron, `window.__abyss.snapshot()` expõe o estado at
 
 1. `npm run check` — 0 erros no catálogo e assets.
 2. `npm test` — todos os testes unitários, replay determinístico e eventos passando.
-3. `npm run agent -- balance --runs=200 --seed=1` — conferir `stuck: 0` e winrates saudáveis quando alterar números/mecânicas. Rode também `node tests/balance.mjs todos 480 adaptive novato` (e `casual`, `bom`): metas de vitória de 45 a 65%, 55 a 75% e 70 a 85%.
+3. `npm run agent -- balance --runs=200 --seed=1` — conferir `stuck: 0` e winrates saudáveis quando alterar números/mecânicas. Rode também `node tests/balance.mjs todos 480 adaptive novato` (e `casual`, `bom`): metas de vitória de 45 a 65%, 55 a 75% e 70 a 85%. O perfil `esperto` escolhe carta pela força medida (`tests/forca-cartas.json`), com meta de 80 a 90% no `normal`. Um 6º argumento fixa a seed.
 4. `npm run smoke` — abre o Electron em modo `--smoke-test` e confirma 0 erros de console, fontes carregadas e `localStorage` funcional.

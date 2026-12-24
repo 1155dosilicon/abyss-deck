@@ -13,7 +13,7 @@ function paradasDepoisDe(n, rng) {
   const um = (...ops) => ops[Math.floor(rng() * ops.length)];
   if (fase.type === 'boss') return ['shop', 'treasure'];
   if (FASES[n].type === 'boss') return ['rest', um('shop', 'event')]; // fogueira garantida antes de cada chefe
-  if (n === 1) return ['event', 'treasure'];
+  if (n === 1) return ['event', 'shop'];
   return um(['rest', 'event'], ['shop', 'event'], ['rest', 'shop']);
 }
 

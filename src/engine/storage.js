@@ -62,6 +62,7 @@ export function saveActiveRun(run) {
       pendingNodeId: run.pendingNodeId || null,
       seenEvents: run.seenEvents || [],
       premio: run.premio || null,
+      loja: run.loja || null,
       floor: run.floor,
       mapSeed: run.mapSeed || 1337,
       mapState: run.mapState || null,
