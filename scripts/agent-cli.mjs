@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONQUISTAS, CONQUISTA_MAP } from '../src/data/achievements.js';
 import { CARDS, CARD_MAP, ELEMENT_META, instantiateCard } from '../src/data/cards.js';
 import { DIFFICULTIES } from '../src/data/difficulty.js';
 import { ENEMIES, ENEMY_MAP } from '../src/data/enemies.js';
@@ -124,6 +125,7 @@ function cmdCatalog() {
       relics: RELICS.map((r) => r.id),
       potions: POTIONS.map((p) => p.id),
       events: SHRINE_EVENTS.map((ev) => ev.id),
+      achievements: CONQUISTAS.map((c) => c.id),
     },
   }, null, 2));
 }
@@ -135,6 +137,7 @@ function cmdInspect(opts) {
     relic: RELIC_MAP,
     potion: POTION_MAP,
     hero: HERO_MAP,
+    achievement: CONQUISTA_MAP,
     event: Object.fromEntries(SHRINE_EVENTS.map((e) => [e.id, e])),
   };
   const item = maps[opts.type]?.[opts.id];

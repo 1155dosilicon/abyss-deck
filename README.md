@@ -25,6 +25,8 @@ Roguelike de cartas em pixel art. Você desce dez fases, monta o baralho no cami
 - **Rota de elite** nas fases 3, 6 e 9: luta mais dura, relíquia garantida.
 - **Dificuldade sob medida:** o abismo afrouxa quando a descida dói e aperta quando fica fácil, só entre uma luta e outra. Quem prefere regra fixa tem Aprendiz, Aventureiro e Abissal.
 - **Cartas com raridade à vista:** molduras de metal, lendárias em chamas e edições que recolorem a própria ilustração.
+- **30 conquistas**, com aviso só depois da luta. O que você já tinha feito e dá para comprovar entra sozinho.
+- **Tempo de jogo** no menu, na pausa e no fim da descida. Na tela da partida, nada de relógio.
 - A partida é salva sozinha. Se fechar no meio de uma luta, ela recomeça do início da fase.
 
 ## Heróis

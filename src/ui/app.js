@@ -11,11 +11,13 @@ import { CURA_CHEFE, createRun } from '../engine/combat.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds } from '../engine/mapgen.js';
 import { loadSavedRun, loadSettings, loadStats, recordFloorReached, saveActiveRun, saveSettings, saveStats } from '../engine/storage.js';
 import { desenharPocoes, desenharReliquias, encerrarTurno, iniciarBatalha, teclaBatalha, usarLimite } from './batalha.js';
+import { abrirConquistas, contagem, registrar } from './conquistas.js';
 import { ligarDicas } from './dica.js';
 import { $, closeModal, modalAberto, nav, openModal, showScreen, state, telaAtiva } from './estado.js';
 import { canvasFx } from './fx-canvas.js';
 import { uiIcon } from './icons.js';
 import { abrirEvento, abrirFim, abrirFogueira, abrirLoja, abrirPremio, abrirRecompensa, abrirTesouro, gradeDeCartas } from './paradas.js';
+import { comecarTempo, abrirTempo, pausarTempo, retomarTempo, tempoDaSalva, tempoTexto } from './tempo.js';
 import { pixelar } from './tela.js';
 
 const PARADAS = {
@@ -31,6 +33,7 @@ const clique = (id, fn, som = 'click') => $(id).addEventListener('click', (e) =>
 function abrirTitulo() {
   state.combat = null;
   state.actionQueue = [];
+  pausarTempo();
   desenharTitulo();
   showScreen('title-screen');
   sound.tema('mapa');
@@ -44,7 +47,8 @@ function desenharTitulo() {
   $('btn-nova').textContent = 'Nova descida';
   delete $('btn-nova').dataset.certeza;
   $('btn-continuar').classList.toggle('oculto', !salva);
-  if (salva) $('btn-continuar').innerHTML = `Continuar <small>fase ${Math.max(1, salva.floor)}, ${HERO_MAP[salva.heroId]?.name}</small>`;
+  if (salva) $('btn-continuar').innerHTML = `Continuar <small>${[`fase ${Math.max(1, salva.floor)}`, HERO_MAP[salva.heroId]?.name, tempoDaSalva(salva)].filter(Boolean).join(', ')}</small>`;
+  desenharDiario();
   $('btn-dificuldade').innerHTML = `Dificuldade <small>${DIFFICULTY_MAP[state.difficulty].name}</small>`;
   $('btn-dificuldade').dataset.tip = DIFFICULTY_MAP[state.difficulty].desc;
   $('titulo-recorde').textContent = s.prototypeClears ? `${s.prototypeClears} ${s.prototypeClears === 1 ? 'vitória' : 'vitórias'} em ${s.runs} descidas` : s.bestFase ? `Mais fundo até agora: fase ${s.bestFase}` : '';
@@ -60,6 +64,13 @@ function desenharTitulo() {
       <span data-tip-title="${relic.name}" data-tip="${relic.desc}">${uiIcon(relic.icon)}${relic.name}</span>
       <span data-tip-title="${h.limitName}" data-tip="${h.limitDesc}">${uiIcon('limit')}${h.limitName}</span>
     </div>`;
+}
+
+/** Botões de conquistas e tempo, no título e na pausa. */
+function desenharDiario() {
+  const { feitas, total, novas } = contagem();
+  document.querySelectorAll('[data-op="conquistas"]').forEach((b) => { b.innerHTML = `Conquistas <small>${feitas} de ${total}</small>${novas ? ` <small class="nova">${novas === 1 ? 'nova' : 'novas'}</small>` : ''}`; });
+  document.querySelectorAll('[data-op="tempo"]').forEach((b) => { b.innerHTML = `Tempo de jogo <small>${tempoTexto(Boolean(b.closest('.modal')))}</small>`; });
 }
 
 function montarHerois() {
@@ -79,13 +90,16 @@ function montarHerois() {
 
 // ---------- Descida ----------
 
-function novaRun(seed = null) {
+/** `cena`: atalho de teste (?fase=), que não conta para recordes, conquistas nem tempo. */
+function novaRun(seed = null, cena = false) {
   sound.play('cardSnap');
-  saveStats({ runs: loadStats().runs + 1 });
+  if (!cena) saveStats({ runs: loadStats().runs + 1 });
   state.run = createRun(state.selectedHeroId, 0, state.difficulty, typeof seed === 'number' && Number.isFinite(seed) ? seed : null);
   state.run.nivel = lerNivel(loadSettings().nivel);
   state.run.mapState = generateRunMap(state.run.mapSeed);
+  Object.assign(state.run, { conquistas: [], cena });
   saveActiveRun(state.run);
+  comecarTempo();
   abrirMapa();
 }
 
@@ -96,6 +110,7 @@ function continuarRun() {
   const deck = salva.deck.filter((d) => CARD_MAP[d.id]).map((d) => instantiateCard(d.id, d.upgraded, uidCounter, d.edition));
   state.selectedHeroId = salva.heroId;
   state.run = { ...createRun(salva.heroId, salva.floor, salva.difficulty), ...salva, deck, uidCounter };
+  retomarTempo();
   abrirMapa();
   const pendente = getNodeById(state.run.mapState, state.run.pendingNodeId);
   if (state.run.premio) abrirPremio(voltarAoMapa);
@@ -110,7 +125,7 @@ function escolherNo(no) {
   run.pendingNodeId = no.id; // fechar o jogo no meio da sala volta para ela
   if (no.kind === 'fase') {
     run.floor = no.fase;
-    recordFloorReached(no.fase);
+    if (!run.cena) recordFloorReached(no.fase);
   }
   saveActiveRun(run);
   entrarNaSala(no);
@@ -128,7 +143,7 @@ function voltarAoMapa() {
 
 function entrarNaSala(no) {
   if (no.kind === 'fase') {
-    iniciarBatalha(buildStageFromMapNode(no), { venceu: aoVencerFase, perdeu: (c) => abrirFim(false, c) });
+    iniciarBatalha(buildStageFromMapNode(no), { venceu: aoVencerFase, perdeu: (c) => { registrar(['perfil', 'luta'], c); abrirFim(false, c); } });
   } else {
     ({ rest: abrirFogueira, shop: abrirLoja, treasure: abrirTesouro, event: abrirEvento })[no.type](voltarAoMapa);
   }
@@ -136,8 +151,12 @@ function entrarNaSala(no) {
 
 function aoVencerFase(stage) {
   const { run } = state;
-  if (stage.floor === TOTAL_FASES) {
-    saveStats({ prototypeClears: loadStats().prototypeClears + 1 });
+  const s = loadStats();
+  const final = stage.floor === TOTAL_FASES;
+  if (!run.cena) saveStats({ faseVencida: Math.max(s.faseVencida, stage.floor) });
+  if (final && !run.cena) saveStats({ prototypeClears: s.prototypeClears + 1, vitorias: { ...s.vitorias, [run.heroId]: (s.vitorias?.[run.heroId] || 0) + 1 } });
+  registrar(final ? ['perfil', 'luta', 'vitoria', 'descida'] : ['perfil', 'luta', 'vitoria'], state.combat);
+  if (final) {
     abrirFim(true, state.combat);
     return;
   }
@@ -281,6 +300,7 @@ function desenharOpcoes() {
 function abrirOpcoes() {
   desenharOpcoes();
   openModal('modal-opcoes');
+  desenharDiario(); // com a janela já aberta: o relógio para aqui
 }
 
 function sairParaMenu() {
@@ -313,6 +333,14 @@ document.querySelectorAll('[data-op="som"]').forEach((b) => b.addEventListener('
 document.querySelectorAll('[data-op="musica"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ musica: sound.toggleMusic() }); desenharOpcoes(); }));
 clique('op-velocidade', () => { state.fastMode = !state.fastMode; saveSettings({ fastMode: state.fastMode }); desenharOpcoes(); });
 clique('op-registro', abrirRegistro);
+Object.entries({ conquistas: abrirConquistas, tempo: abrirTempo }).forEach(([op, abrir]) => {
+  document.querySelectorAll(`[data-op="${op}"]`).forEach((b) => b.addEventListener('click', () => {
+    sound.play('click');
+    closeModal('modal-opcoes');
+    abrir();
+    desenharDiario();
+  }));
+});
 clique('op-menu', sairParaMenu);
 // No app a janela já abre em tela cheia e não tem X; no navegador é o contrário.
 const noApp = window.location.protocol === 'app:';
@@ -365,6 +393,7 @@ document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = uiIcon(
 pixelar($('hero-sprite'));
 montarHerois();
 desenharOpcoes();
+registrar(['perfil']); // o que já foi feito antes das conquistas existirem
 abrirTitulo();
 
 // Gancho de introspecção para testes automatizados e agentes (somente leitura + cena).
@@ -395,7 +424,7 @@ if (params.has('fase')) {
   if (HERO_MAP[params.get('hero')]) state.selectedHeroId = params.get('hero');
   if (DIFFICULTY_MAP[params.get('diff')]) state.difficulty = params.get('diff');
   const seed = params.has('seed') ? Number(params.get('seed')) : null;
-  novaRun(Number.isFinite(seed) ? seed : null);
+  novaRun(Number.isFinite(seed) ? seed : null, true);
   const idNo = `f${params.get('fase')}${params.get('elite') === '1' ? 'e' : ''}`;
   const no = getNodeById(state.run.mapState, idNo) || getNodeById(state.run.mapState, `f${params.get('fase')}`);
   if (no) escolherNo(no);

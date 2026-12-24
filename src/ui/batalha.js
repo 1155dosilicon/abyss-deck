@@ -10,10 +10,12 @@ import {
   snapshotCombat, startCombat, usePotion,
 } from '../engine/combat.js';
 import { TOTAL_FASES } from '../data/stages.js';
+import { criarFatos, observar } from '../engine/achievements.js';
 import { STATUS_DEFS } from '../engine/status.js';
 import { loadSettings, loadStats, saveStats } from '../engine/storage.js';
 import { copiarPele } from './brilho.js';
 import { formatCardDesc, renderCardEl } from './carta.js';
+import { recolherAviso } from './conquistas.js';
 import { dicaAcima, esconderDica } from './dica.js';
 import { mostrarFaixa, pausaDeImpacto, spawnElementFx, spawnFloatingText, spawnSpeechBubble, triggerLimitCutIn, triggerShake } from './effects.js';
 import { $, closeModal, modalAberto, reanimar, showScreen, sleep, sorteia, state } from './estado.js';
@@ -39,12 +41,13 @@ export function iniciarBatalha(stage, { venceu, perdeu }) {
   aoPerder = perdeu;
   inicio = { breaks: state.run.breaks, kills: state.run.kills };
   const c = startCombat(state.run, stage);
-  Object.assign(state, { combat: c, busy: false, enemyPhase: false, actionQueue: [], hoveredCard: null, dragging: null });
+  Object.assign(state, { combat: c, fatos: criarFatos(), busy: false, enemyPhase: false, actionQueue: [], hoveredCard: null, dragging: null });
   $('mao').innerHTML = '';
   $('conta').classList.add('oculto');
   $('tutorial').classList.toggle('oculto', loadSettings().tutorialDone);
   montarCombatentes();
   showScreen('battle-screen');
+  recolherAviso();
   renderBattle();
   sound.play('shuffle');
   sound.tema(stage.type !== 'boss' ? 'luta' : stage.floor === TOTAL_FASES ? 'final' : 'chefe');
@@ -430,7 +433,7 @@ async function executar(acao) {
     await sleep(600);
     if (state.combat !== c) return;
     const s = loadStats();
-    saveStats({ totalBreaks: s.totalBreaks + state.run.breaks - inicio.breaks, totalKills: s.totalKills + state.run.kills - inicio.kills });
+    if (!state.run.cena) saveStats({ totalBreaks: s.totalBreaks + state.run.breaks - inicio.breaks, totalKills: s.totalKills + state.run.kills - inicio.kills });
     closeModal('modal-opcoes');
     closeModal('modal-lista');
     if (c.phase === 'won') aoVencer(c.stage);
@@ -536,6 +539,7 @@ export function trocarAlvo() {
 
 async function animarEventos(eventos, fxPadrao, turnoInimigo) {
   const c = state.combat;
+  observar(state.fatos, eventos);
   const heroi = $('hero-corpo');
   let combo = 0;
   let contou = false;

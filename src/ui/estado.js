@@ -22,6 +22,7 @@ export const state = {
   mapInspectOnly: false, // mapa aberto no meio da batalha
   dragging: null,
   hoveredCard: null,
+  fatos: null, // o que as conquistas anotam da luta atual (engine/achievements.js)
 };
 
 /** Ligações entre telas, preenchidas pelo app.js. */

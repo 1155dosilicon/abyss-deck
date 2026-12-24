@@ -13,9 +13,11 @@ import { rngDaSala } from '../engine/mapgen.js';
 import { clearSavedRun, saveActiveRun, saveSettings } from '../engine/storage.js';
 import { revelarCarta } from './brilho.js';
 import { renderCardEl } from './carta.js';
+import { conquistasDaDescida, conquistar } from './conquistas.js';
 import { esconderDica } from './dica.js';
 import { $, closeModal, nav, openModal, sorteia, state } from './estado.js';
 import { uiIcon } from './icons.js';
+import { fecharTempo } from './tempo.js';
 
 const bolsa = () => `<span class="bolsa">${uiIcon('heart')}${state.run.hp}/${state.run.maxHp}${uiIcon('gold')}${state.run.gold}</span>`;
 const cabeca = (icone, titulo) => `<header>${uiIcon(icone)}<h2>${titulo}</h2>${bolsa()}</header>`;
@@ -164,6 +166,7 @@ export function abrirFogueira(aoFim) {
   $('fog-sair').addEventListener('click', () => sair(aoFim));
   $('fog-cura').addEventListener('click', () => {
     sound.play('heal');
+    if (cura === 0) conquistar(['so_pelo_calor']);
     r.hp += cura;
     sair(aoFim);
   });
@@ -323,6 +326,7 @@ export function abrirFim(venceu, combat) {
   sound.play(venceu ? 'victory' : 'defeat');
   sound.tema('mapa');
   clearSavedRun();
+  const tempo = fecharTempo(venceu);
   const antes = r.nivel;
   if (DIFFICULTY_MAP[r.difficulty]?.adaptavel) saveSettings({ nivel: nivelAposRun(r, venceu) });
   const afrouxou = DIFFICULTY_MAP[r.difficulty]?.adaptavel && !venceu && antes > 0;
@@ -338,7 +342,9 @@ export function abrirFim(venceu, combat) {
         <div><dt>Maior golpe</dt><dd>${r.bestSingleHit || 0}</dd></div>
         <div><dt>BREAKs</dt><dd>${r.breaks}</dd></div>
         <div><dt>Dificuldade</dt><dd>${dif}</dd></div>
+        ${tempo ? `<div><dt>${tempo.recorde && tempo.anterior ? 'Tempo, seu recorde' : 'Tempo'}</dt><dd>${tempo.texto}</dd></div>` : ''}
       </dl>
+      ${conquistasDaDescida()}
       <footer><button class="botao forte" id="fim-nova">Nova descida</button><button class="botao" id="fim-menu">Menu</button></footer>
     </div>`);
   $('fim-nova').addEventListener('click', () => sair(nav.novaRun));

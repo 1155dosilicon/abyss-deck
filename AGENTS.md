@@ -13,6 +13,7 @@ src/data/              Catálogo declarativo puro (sem lógica de motor)
   potions.js           Poções táticas (efeitos via EFFECT_HANDLERS)
   events.js            Eventos de parada (ações via EVENT_ACTIONS)
   stages.js            10 fases, biomas, rotas de elite, afixos
+  achievements.js      Conquistas (cada uma aponta para uma `regra` de REGRAS)
   difficulty.js        Escalas de HP/dano por dificuldade (`adaptavel: true` usa engine/adapt.js)
 
 src/engine/            Motor puro (100% Node.js / headless, ZERO acesso a DOM)
@@ -23,6 +24,8 @@ src/engine/            Motor puro (100% Node.js / headless, ZERO acesso a DOM)
   effects.js           `EFFECT_HANDLERS`, cálculo de dano/postura, `VALID_RELIC_HOOKS`
   rewards.js           Recompensas pós-combate e estoque de loja
   events.js            Regras puras dos eventos de parada (`EVENT_ACTIONS`, `resolveEventChoice`)
+  achievements.js      `REGRAS`, `observar` (anota os eventos da luta) e `avaliar` das conquistas
+  tempo.js             Relógio por diferença, soma, recorde e formatos do tempo de jogo
   mapgen.js            Geração determinística de mapa por seed (`generateRunMap`, `rngDaSala`)
   combat.js            Orquestrador de run/combate + `dispatchAction` + `replayCombat` + re-exports
   validate.js          Validador estático de catálogo, registros e arquivos em disco
@@ -33,6 +36,8 @@ src/ui/                Apresentação DOM + Canvas (consome snapshots do motor)
   app.js               Telas, teclado, querystring de cena (`?fase=&hero=&seed=&elite=&diff=`), `window.__abyss`
   batalha.js           Renderização de combate e animações orientadas a eventos (`ev.snap`)
   paradas.js           Modais de recompensa, fogueira, loja, evento e fim de run
+  conquistas.js        Grava, avisa (só fora da luta) e lista as conquistas
+  tempo.js             Liga o relógio à tela; nada aparece durante a partida
   brilho.js            Pele das cartas em canvas: moldura por raridade, edições, chamas e revelação do prêmio
   carta.js / dica.js / effects.js / estado.js / fx-canvas.js / icons.js / card-art.js / tela.js
 
@@ -58,6 +63,8 @@ electron/main.cjs      Casca desktop + `--smoke-test` + flags `--fase= --hero= -
 
 8. **Dificuldade só muda entre lutas:** `run.nivel` nunca é alterado durante um combate, e o jogador é avisado quando afrouxa.
 9. **Cartas na paleta:** `brilho.js` pinta com as rampas do jogo e dithering de Bayer. Sem `filter`, `mix-blend-mode`, degradê CSS ou rotação 3D.
+10. **Tela de jogo sem relógio:** o tempo só aparece no menu, na pausa, no fim da descida e na janela dele. Aviso de conquista nunca aparece no meio da luta.
+11. **`id` de conquista é permanente:** está no save de quem joga. Cenas de teste (`?fase=`, `run.cena`) não contam para recordes, conquistas nem tempo.
 
 ## 3. Receitas rápidas para adicionar conteúdo
 
@@ -66,6 +73,7 @@ electron/main.cjs      Casca desktop + `--smoke-test` + flags `--fase= --hero= -
 * **Novo inimigo:** adicione sprite em `assets/img/`, entrada em `src/data/enemies.js` e inclua o `id` em pelo menos um encontro em `src/data/stages.js`.
 * **Novo evento:** adicione em `src/data/events.js` e, se criar ação nova, adicione em `EVENT_ACTIONS` (`src/engine/events.js`).
 * **Novo herói:** adicione sprite em `assets/img/`, entrada em `src/data/heroes.js` com exatamente 10 cartas em `starterDeck`, relíquia inicial e poção inicial válidas.
+* **Nova conquista:** adicione em `src/data/achievements.js` usando uma `regra` de `REGRAS` (`src/engine/achievements.js`). Se criar regra nova, diga em `quando` ela é avaliada.
 
 ## 4. Fluxo de trabalho do agente (CLI JSON)
 

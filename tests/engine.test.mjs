@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONQUISTAS } from '../src/data/achievements.js';
 import { CARDS, CARD_MAP, instantiateCard } from '../src/data/cards.js';
 import { ENEMY_MAP } from '../src/data/enemies.js';
 import { SHRINE_EVENTS } from '../src/data/events.js';
@@ -30,6 +31,9 @@ import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds, rngDaSala } from '../src/engine/mapgen.js';
 import { createRng } from '../src/engine/rng.js';
 import { validateCatalog } from '../src/engine/validate.js';
+import { avaliar, criarFatos, observar, progresso } from '../src/engine/achievements.js';
+import { SALTO_MAX, criarRelogio, cronometro, duracao, fechar, somar } from '../src/engine/tempo.js';
+import { loadConquistas, loadStats, loadTempo, saveConquistas, saveTempo } from '../src/engine/storage.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -406,6 +410,110 @@ for (const h of HEROES) {
   const facil = startCombat({ ...createRun('swordsman', 1, 'adaptive', 7), nivel: 0 }, 1);
   const cheio = startCombat({ ...createRun('swordsman', 1, 'adaptive', 7), nivel: 10 }, 1);
   assert.ok(facil.enemies[0].maxHp < cheio.enemies[0].maxHp);
+}
+
+// 17. Conquistas: perfil (vale para o passado), luta, descida, herói certo e nada repetido
+{
+  const perfil = (stats, obtidas) => avaliar(['perfil'], { stats }, obtidas);
+  assert.deepEqual(perfil({}), []);
+  assert.deepEqual(perfil({ bestFase: 5 }), ['primeira_luta', 'chefe_grul'], 'Chegar à fase 5 prova que Grul caiu');
+  assert.deepEqual(perfil({ bestFase: 4 }), ['primeira_luta'], 'Chegar à fase 4 não é vencer a fase 4');
+  assert.ok(perfil({ prototypeClears: 1 }).includes('chefe_final'));
+  assert.deepEqual(perfil({ bestFase: 5 }, { primeira_luta: 1, chefe_grul: 1 }), []);
+  assert.ok(perfil({ vitorias: { swordsman: 1, arcanist: 2, guardian: 1 } }).includes('tres_herois'));
+  const cem = CONQUISTAS.find((c) => c.id === 'cem_abates');
+  assert.deepEqual(progresso(cem, { totalKills: 250 }), { atual: 100, meta: 100 });
+
+  // Uma luta de verdade, observada pelos eventos do motor
+  const run = createRun('arcanist', 1, 'normal', 7);
+  const combat = startCombat(run, 1, { seed: 7 });
+  const fatos = criarFatos();
+  combat.player.energy = 9;
+  for (const id of ['flame_burst', 'frost_lance', 'volt_chain']) {
+    combat.enemies[0].hp = 500;
+    const card = instantiateCard(id, false, run.uidCounter);
+    combat.hand.push(card);
+    observar(fatos, playCard(combat, card.uid).events);
+  }
+  assert.equal(fatos.maxElementos, 3);
+  assert.equal(fatos.ataques, 3);
+  assert.ok(fatos.maxGolpe > 0);
+  observar(fatos, endPlayerTurn(combat).events);
+  assert.equal(fatos.cartasNoTurno, 0, 'Turno novo zera a contagem');
+  combat.enemies.forEach((e) => { e.hp = 1; });
+  run.limit = run.maxLimit;
+  observar(fatos, activateLimitBreak(combat).events);
+  assert.equal(combat.phase, 'won');
+  const luta = avaliar(['luta', 'vitoria'], { stats: {}, run, combat, fatos });
+  assert.ok(luta.includes('lyra_elementos') && luta.includes('limite_final'));
+  assert.ok(!luta.includes('sem_ataque') && !luta.includes('luta_rapida') && !luta.includes('primeira_queda'));
+  const outro = avaliar(['luta'], { stats: {}, run: { ...run, heroId: 'guardian' }, combat, fatos });
+  assert.ok(!outro.includes('lyra_elementos'), 'Conquista de herói só sai com ele');
+
+  // Kael cura 5 ao vencer: vale a vida no instante da vitória
+  const kael = createRun('swordsman', 1, 'normal', 7);
+  const fio = startCombat(kael, 1, { seed: 7 });
+  fio.enemies.forEach((e) => { e.hp = 1; });
+  kael.hp = 1;
+  kael.limit = kael.maxLimit;
+  const fatosFio = observar(criarFatos(), activateLimitBreak(fio).events);
+  assert.ok(kael.hp > 5);
+  assert.ok(avaliar(['vitoria'], { stats: {}, run: kael, combat: fio, fatos: fatosFio }).includes('por_um_fio'));
+
+  const descida = (extra, tempo) => avaliar(['descida'], { stats: {}, run: { ...run, difficulty: 'normal', deck: Array(20), ...extra }, tempo });
+  assert.deepEqual(descida({}, { ms: 40 * 60000, completo: true }), []);
+  assert.deepEqual(descida({ difficulty: 'hard', deck: Array(14) }, { ms: 30 * 60000, completo: true }), ['baralho_leve', 'vitoria_abissal', 'queda_livre']);
+  assert.deepEqual(descida({}, { ms: 60000, completo: false }), [], 'Tempo parcial não vale');
+}
+
+// 18. Tempo de jogo: pausa, suspensão, recorde e formatos
+{
+  let t = 1000;
+  const r = criarRelogio(() => t);
+  assert.equal(r.marcar(true), 0);
+  t += 900; assert.equal(r.marcar(true), 900);
+  t += 400; assert.equal(r.marcar(false), 400, 'O trecho até a pausa conta');
+  t += 3000; assert.equal(r.marcar(true), 0, 'O trecho pausado não conta');
+  t += 8 * 3600000; assert.equal(r.marcar(true), 0, 'Computador suspenso não conta');
+  t += SALTO_MAX; assert.equal(r.marcar(true), SALTO_MAX);
+  t -= 50; assert.equal(r.marcar(true), 0);
+
+  const zero = { desde: 1, total: 0, herois: {}, recordes: {}, atual: { seed: 1, ms: 0, completo: true } };
+  const jogado = somar(somar(zero, 'guardian', 60000, 1), 'guardian', 5000, 1);
+  const outraAba = somar(zero, 'swordsman', 9000, 2);
+  assert.deepEqual([outraAba.total, outraAba.atual.ms], [9000, 0], 'Tempo de outra descida não entra nesta');
+  assert.equal(jogado.total, 65000);
+  assert.equal(jogado.herois.guardian, 65000);
+  const f1 = fechar(jogado, 'guardian', true);
+  assert.deepEqual(f1.resultado, { ms: 65000, completo: true, recorde: true, anterior: null });
+  assert.equal(f1.tempo.atual, null);
+  assert.equal(f1.tempo.total, 65000, 'Fechar a descida não soma de novo');
+  const com = (atual, venceu) => fechar({ ...f1.tempo, atual }, 'guardian', venceu);
+  assert.equal(com({ ms: 9, completo: true }, false).resultado.recorde, false, 'Derrota não é recorde');
+  assert.equal(com({ ms: 9, completo: false }, true).resultado.recorde, false, 'Tempo parcial não é recorde');
+  assert.equal(com({ ms: 70000, completo: true }, true).tempo.recordes.guardian, 65000);
+
+  assert.deepEqual([59999, 60000, 23 * 60000, 65 * 60000, 760 * 60000].map(duracao), ['menos de 1 min', '1 min', '23 min', '1 h 05 min', '12 h 40 min']);
+  assert.deepEqual([7000, 1927000, 3909000].map(cronometro), ['0:07', '32:07', '1:05:09']);
+}
+
+// 19. Save ausente, antigo ou estragado não derruba o jogo nem as conquistas válidas
+{
+  const dados = new Map();
+  globalThis.localStorage = { getItem: (k) => dados.get(k) ?? null, setItem: (k, v) => dados.set(k, String(v)) };
+  for (const lixo of [null, '', '{', 'null', '[]', '7', '{"obtidas":3,"novas":{},"herois":[],"total":"x","atual":{"ms":"9"}}']) {
+    for (const k of ['conquistas', 'tempo']) if (lixo === null) dados.clear(); else dados.set(`abyss_deck_${k}_v1`, lixo);
+    assert.deepEqual(loadConquistas(), { obtidas: {}, novas: [] });
+    const t = loadTempo();
+    assert.deepEqual([t.total, t.herois, t.recordes, t.atual], [0, {}, {}, null]);
+  }
+  saveConquistas({ obtidas: { primeira_luta: 5, de_outra_versao: 6 }, novas: ['primeira_luta'] });
+  assert.deepEqual(loadConquistas().obtidas, { primeira_luta: 5, de_outra_versao: 6 });
+  saveTempo({ desde: 1, total: 10, herois: { guardian: 10, arcanist: null }, recordes: {}, atual: null });
+  assert.deepEqual(loadTempo().herois, { guardian: 10 });
+  dados.set('abyss_deck_stats_v1', '{"runs":4,"bestFase":8}');
+  assert.deepEqual(loadStats().vitorias, {}, 'Recordes antigos ganham os campos novos');
+  delete globalThis.localStorage;
 }
 
 console.log('Todos os testes passaram.');
