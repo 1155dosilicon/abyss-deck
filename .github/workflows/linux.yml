@@ -61,7 +61,7 @@ jobs:
               nome=$1; shift
               "$@" > "$nome-jogo.log" 2>&1 & p=$!
               sleep 9; import -window root "$nome-titulo.png"
-              xdotool mousemove 80 376 click 1; sleep 3; import -window root "$nome-mapa.png"
+              xdotool mousemove 80 368 click 1; sleep 3; import -window root "$nome-mapa.png"
               kill -0 $p && echo "continua aberto" || { echo "FECHOU SOZINHO"; tail -15 "$nome-jogo.log"; exit 1; }
               kill $p' _ "$nome" "$@" || falhou=1
           }
