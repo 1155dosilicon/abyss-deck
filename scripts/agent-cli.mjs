@@ -208,8 +208,8 @@ function cmdBalance(opts) {
         if (u.length) { const [c, i] = pick(u, rng); run.deck[i] = instantiateCard(c.id, true, run.uidCounter, c.edition); }
       };
       const addRelic = () => {
-        const a = RELICS.filter((x) => x.rarity !== 'starter' && !run.relics.includes(x.id));
-        if (a.length) run.relics.push(pick(a, rng).id);
+        const x = E.sortearReliquia(run, rng);
+        if (x) run.relics.push(x.id);
       };
 
       while (alive) {
@@ -246,7 +246,7 @@ function cmdBalance(opts) {
           if (hp < 0.65) run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * E.CURA_FOGUEIRA));
           else upgrade();
         } else if (node.type === 'treasure') {
-          run.gold += 45; addRelic();
+          run.gold += 22; addRelic();
         } else if (node.type === 'shop') {
           const s = E.generateShopInventory(run, run.floor, rng);
           for (const it of s.relics) if (run.gold >= it.price) { run.gold -= it.price; run.relics.push(it.relic.id); }

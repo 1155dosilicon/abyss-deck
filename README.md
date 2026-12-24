@@ -44,7 +44,8 @@ O balão sobre o inimigo mostra o próximo golpe dele. Bata com o elemento da fr
 | Ação | Atalho |
 | :--- | :--- |
 | Jogar carta | Clicar, arrastar ou `1` a `9` |
-| Trocar o alvo | Clicar no inimigo ou `Tab` |
+| Trocar o alvo | Clicar no inimigo ou `Tab` (com um inimigo só, `Tab` anda pelos botões) |
+| Beber poção | Clicar ou `Z`, `X`, `C` |
 | Usar o Limite | `Q` |
 | Encerrar o turno | `E` ou `Espaço` |
 | Ver o baralho | `D` |
@@ -66,6 +67,8 @@ Como app:
 npm install
 npm start
 ```
+
+No Linux, se o processador for antigo (sem AVX2) e o Electron morrer com "instrução ilegal" ao instalar, rode `npm run electron:cpu-antiga` e depois `npm start`.
 
 Gerar os executáveis em `dist/`:
 
@@ -98,7 +101,7 @@ npm run check                          # valida catálogo, registros e arquivos 
 npm test                               # testes do motor, replay, eventos e mapa
 npm run smoke                          # smoke test da janela Electron
 npm run agent -- balance --runs=200    # balanceamento determinístico em JSON
-node tests/balance.mjs todos 400 adaptive casual  # 400 partidas por herói; perfis: bom, casual, novato
+node tests/balance.mjs todos 400 adaptive casual  # 400 partidas por herói; perfis: esperto, bom, casual, novato
 python arte/ferramentas/fontes.py      # refaz as fontes
 python arte/ferramentas/pixelar.py     # refaz sprites e cenários (precisa de numpy e ImageMagick)
 python arte/ferramentas/sons.py <pasta>  # refaz assets/som a partir dos pacotes

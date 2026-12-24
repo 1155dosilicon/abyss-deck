@@ -2,27 +2,27 @@
 
 import { instantiateCard } from '../data/cards.js';
 import { DIFFICULTY_MAP } from '../data/difficulty.js';
-import { POTIONS, POTION_MAP } from '../data/potions.js';
-import { RELICS, RELIC_MAP } from '../data/relics.js';
+import { POTION_MAP } from '../data/potions.js';
+import { RELIC_MAP } from '../data/relics.js';
 import { TOTAL_FASES } from '../data/stages.js';
 import { sound } from '../engine/audio.js';
-import { CURA_FOGUEIRA, generateRewards, generateShopInventory, usefulEdition } from '../engine/combat.js';
+import { CURA_FOGUEIRA, generateRewards, generateShopInventory, sortearReliquia, usefulEdition } from '../engine/combat.js';
 import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from '../engine/events.js';
 import { nivelAposRun } from '../engine/adapt.js';
 import { rngDaSala } from '../engine/mapgen.js';
+import { guardarLoja, reabrirLoja } from '../engine/rewards.js';
 import { clearSavedRun, saveActiveRun, saveSettings } from '../engine/storage.js';
 import { revelarCarta } from './brilho.js';
 import { renderCardEl } from './carta.js';
 import { conquistasDaDescida, conquistar } from './conquistas.js';
 import { esconderDica } from './dica.js';
-import { $, closeModal, nav, openModal, sorteia, state } from './estado.js';
+import { $, closeModal, nav, openModal, state } from './estado.js';
 import { uiIcon } from './icons.js';
 import { fecharTempo } from './tempo.js';
 
 const bolsa = () => `<span class="bolsa">${uiIcon('heart')}${state.run.hp}/${state.run.maxHp}${uiIcon('gold')}${state.run.gold}</span>`;
-const cabeca = (icone, titulo) => `<header>${uiIcon(icone)}<h2>${titulo}</h2>${bolsa()}</header>`;
+const cabeca = (icone, titulo) => `<header>${uiIcon(icone)}<h2>${titulo}</h2>${bolsa()}<button class="chip" data-parada="baralho" data-tip-title="Baralho (D)" aria-label="Baralho">${uiIcon('deck')}${state.run.deck.length}</button><button class="chip" data-parada="opcoes" data-tip-title="Opções (Esc)" aria-label="Opções">${uiIcon('menu')}</button></header>`;
 const temEspacoPocao = () => state.run.potions.length < (state.run.maxPotions || 3);
-const reliquiasNovas = () => RELICS.filter((r) => r.rarity !== 'starter' && !state.run.relics.includes(r.id));
 const aprimoraveis = () => state.run.deck.filter((c) => !c.upgraded && c.upgrade);
 const copiaDe = (c, { upgraded = c.upgraded, edition = c.edition || 'base' } = {}) => instantiateCard(c.id, upgraded, state.run.uidCounter, edition);
 const trocar = (c, nova) => { state.run.deck = state.run.deck.map((x) => (x.uid === c.uid ? nova : x)); };
@@ -65,8 +65,7 @@ export function abrirRecompensa(stage, aoFim, aviso = '') {
 
 export function abrirTesouro(aoFim) {
   sound.play('chest');
-  const novas = reliquiasNovas();
-  guardarPremio({ bau: true, ouro: 38 + Math.floor(Math.random() * 22), relic: novas.length ? sorteia(novas).id : null, potion: sorteia(POTIONS).id, cards: [] });
+  guardarPremio({ bau: true, ouro: 15 + Math.floor(Math.random() * 16), relic: sortearReliquia(state.run)?.id || null, potion: null, cards: [] });
   abrirPremio(aoFim);
 }
 
@@ -77,21 +76,24 @@ export function abrirPremio(aoFim) {
   const relic = RELIC_MAP[premio.relic];
   const potion = POTION_MAP[premio.potion];
   janela(`${premio.bau ? cabeca('treasure', 'Baú esquecido') : cabeca('crown', 'Vitória')}
-    <p class="sub">${premio.bau ? `A fechadura já estava quebrada. Dentro havia ${premio.ouro} de ouro e mais isto:` : `+${premio.ouro} de ouro.${premio.cards.length ? ' Escolha uma carta para o baralho.' : ''}`}${premio.aviso ? ` <span class="abismo">${premio.aviso}</span>` : ''}</p>
+    <p class="sub">${premio.bau ? `A fechadura já estava quebrada. Dentro havia ${premio.ouro} de ouro${relic || potion ? ' e mais isto:' : '.'}` : `+${premio.ouro} de ouro.${premio.cards.length ? ' Escolha uma carta para o baralho.' : ''}`}${premio.aviso ? ` <span class="abismo">${premio.aviso}</span>` : ''}</p>
     <div class="cartas" id="premio-cartas"></div>
     <div class="itens" id="premio-itens"></div>
     <footer><button class="botao" id="premio-sair"></button></footer>`);
 
+  const botaoSair = $('premio-sair');
   let saiu = false;
+  let ultimoClique = performance.now();
   const fechar = () => {
-    if (saiu) return;
+    if (saiu || !botaoSair.isConnected || $('modal-parada').classList.contains('oculto')) return; // foi para o menu
     saiu = true;
     r.premio = null;
     sair(aoFim);
   };
   const conferir = () => {
     saveActiveRun(r);
-    $('premio-sair').textContent = premio.cards.length ? 'Pular carta' : 'Continuar';
+    botaoSair.textContent = premio.cards.length ? 'Pular carta' : 'Continuar';
+    delete botaoSair.dataset.certeza;
     if (!premio.cards.length && !premio.relic && (!premio.potion || !temEspacoPocao())) setTimeout(fechar, 420);
   };
   const pegar = (btn, div, texto) => {
@@ -128,11 +130,12 @@ export function abrirPremio(aoFim) {
   const nota = (c) => ORDEM.indexOf(c.rarity) * 10 + (c.edition && c.edition !== 'base' ? 5 : 0);
   const fila = [...cartas].sort((a, b) => nota(a) - nota(b));
   const abrir = [];
+  const vistaEm = new Map(); // quando cada carta terminou de virar
   let espera = 260;
   const elementos = new Map(cartas.map((c) => [c, renderCardEl(c, {
     onClick: (_, el) => {
       if (el.classList.contains('fechada')) { abrir.forEach((f) => f()); return; }
-      if (!premio.cards.length) return;
+      if (!premio.cards.length || performance.now() < (vistaEm.get(el) || 0) + 500) return; // dá tempo de ler
       sound.play('cardSnap');
       r.deck.push(c);
       premio.cards = [];
@@ -144,10 +147,24 @@ export function abrirPremio(aoFim) {
   fila.forEach((c) => {
     const i = ORDEM.indexOf(c.rarity);
     espera += [240, 280, 620, 900][i] || 240;
-    abrir.push(revelarCarta(elementos.get(c), c, espera, () => sound.play(['cardSnap', 'buff', 'gold', 'ult'][i] || 'cardSnap')));
+    abrir.push(revelarCarta(elementos.get(c), c, espera, () => {
+      vistaEm.set(elementos.get(c), performance.now());
+      sound.play(['cardSnap', 'buff', 'gold', 'ult'][i] || 'cardSnap');
+    }));
   });
-  $('premio-sair').textContent = premio.cards.length ? 'Pular carta' : 'Continuar';
-  $('premio-sair').addEventListener('click', fechar);
+  botaoSair.textContent = premio.cards.length ? 'Pular carta' : 'Continuar';
+  botaoSair.addEventListener('click', () => {
+    // Quem vem clicando rápido da luta não joga o prêmio fora: só vale clique depois de uma pausa.
+    const agora = performance.now();
+    const rapido = agora - ultimoClique < 500;
+    ultimoClique = agora;
+    if (rapido) return;
+    if (premio.cards.length && !botaoSair.dataset.certeza) {
+      sound.play('click');
+      botaoSair.dataset.certeza = '1';
+      botaoSair.textContent = 'Pular mesmo?';
+    } else fechar();
+  });
 }
 
 export function abrirFogueira(aoFim) {
@@ -217,16 +234,18 @@ export function gradeDeCartas(el, cartas, aoEscolher = null) {
 
 export function abrirLoja(aoFim) {
   const r = state.run;
-  const inv = generateShopInventory(r, r.floor, rngDaSala(r.mapState));
+  const no = r.mapState.currentNodeId;
+  const inv = r.loja?.no === no ? reabrirLoja(r, r.loja) : generateShopInventory(r, r.floor, rngDaSala(r.mapState));
+  /** Sair no meio e voltar encontra a loja como estava, sem o que já foi vendido. */
+  const guardar = () => { r.loja = { no, ...guardarLoja(inv) }; saveActiveRun(r); };
   let removendo = false;
   const comprar = (entrada, preco, som, efeito) => {
     if (entrada.sold || r.gold < preco) return;
     sound.play(som);
     r.gold -= preco;
-    r.pendingNodeId = null; // reabrir o jogo não refaz o estoque
     efeito();
     entrada.sold = true;
-    saveActiveRun(r);
+    guardar();
     desenhar();
   };
   const preco = (en) => (en.sold ? 'Vendido' : `${uiIcon('gold')}${en.price}`);
@@ -252,7 +271,7 @@ export function abrirLoja(aoFim) {
     });
     const itens = $('loja-itens');
     inv.relics.forEach((en) => itens.appendChild(linhaItem({
-      icone: en.relic.icon, nome: en.relic.name, desc: en.relic.desc, botao: preco(en), desligado: en.sold || r.gold < en.price,
+      icone: en.relic.icon, nome: en.relic.name, desc: en.relic.desc, botao: `${en.sale && !en.sold ? 'Oferta ' : ''}${preco(en)}`, desligado: en.sold || r.gold < en.price,
       acao: () => comprar(en, en.price, 'gold', () => r.relics.push(en.relic.id)),
     })));
     inv.potions.forEach((en) => itens.appendChild(linhaItem({
@@ -273,12 +292,11 @@ export function abrirLoja(aoFim) {
       gradeDeCartas($('loja-remover'), r.deck, (c) => {
         sound.play('slash');
         r.gold -= inv.removePrice;
-        r.pendingNodeId = null;
         r.deck = r.deck.filter((x) => x.uid !== c.uid);
         r.cardRemovals = (r.cardRemovals || 0) + 1;
         inv.removedThisVisit = true;
         removendo = false;
-        saveActiveRun(r);
+        guardar();
         desenhar();
       });
       $('loja-remover').scrollIntoView({ block: 'start' });
@@ -330,11 +348,13 @@ export function abrirFim(venceu, combat) {
   const antes = r.nivel;
   if (DIFFICULTY_MAP[r.difficulty]?.adaptavel) saveSettings({ nivel: nivelAposRun(r, venceu) });
   const afrouxou = DIFFICULTY_MAP[r.difficulty]?.adaptavel && !venceu && antes > 0;
-  const algoz = combat.enemies.filter((e) => e.hp > 0).map((e) => e.name).join(' e ');
+  const vivos = combat.enemies.filter((e) => e.hp > 0).map((e) => e.name);
+  const nomes = [...new Set(vivos)].map((n) => { const q = vivos.filter((x) => x === n).length; return q > 1 ? `${q}× ${n}` : n; });
+  const algoz = `${nomes.length ? new Intl.ListFormat('pt-BR').format(nomes) : 'Um ferimento'} ${vivos.length > 1 ? 'pararam' : 'parou'}`;
   const dif = DIFFICULTY_MAP[r.difficulty]?.name;
   janela(`<div class="fim ${venceu ? 'venceu' : 'perdeu'}">
       <h1>${venceu ? 'Fundo do abismo' : 'Você caiu'}</h1>
-      <p>${venceu ? `Kael'Vorth está morto. ${combat.hero.name} desceu as ${TOTAL_FASES} fases e ainda precisa subir tudo de volta.` : `${algoz || 'Um ferimento'} parou ${combat.hero.name} na fase ${r.floor} de ${TOTAL_FASES}.`}${afrouxou ? ' <span class="abismo">O abismo vai pegar mais leve na próxima.</span>' : ''}</p>
+      <p>${venceu ? `Kael'Vorth está morto. ${combat.hero.name} desceu as ${TOTAL_FASES} fases e ainda precisa subir tudo de volta.` : `${algoz} ${combat.hero.name} na fase ${r.floor} de ${TOTAL_FASES}.`}${afrouxou ? ' <span class="abismo">O abismo vai pegar mais leve na próxima.</span>' : ''}</p>
       <img src="${combat.hero.sprite}" alt="">
       <dl>
         <div><dt>Fase</dt><dd>${r.floor}/${TOTAL_FASES}</dd></div>

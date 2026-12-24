@@ -3,15 +3,14 @@
 import { CARDS, instantiateCard } from '../data/cards.js';
 import { SHRINE_EVENTS } from '../data/events.js';
 import { POTIONS } from '../data/potions.js';
-import { RELICS } from '../data/relics.js';
 import { usefulEdition } from './effects.js';
+import { sortearReliquia } from './rewards.js';
 import { pick } from './rng.js';
 
-const HP_MINIMO = { sacrificeForRelic: 13, sacrificeForRareCard: 9 };
+const HP_MINIMO = { sacrificeForRelic: 13, sacrificeForRareCard: 13 };
 const GOLD_RE = /^gainGold(\d+)$/;
 
 const temEspacoPocao = (run) => (run.potions || []).length < (run.maxPotions || 3);
-const reliquiasNovas = (run) => RELICS.filter((r) => r.rarity !== 'starter' && !(run.relics || []).includes(r.id));
 const aprimoraveis = (run) => (run.deck || []).filter((c) => !c.upgraded && c.upgrade);
 const copiaDe = (run, c, { upgraded = c.upgraded, edition = c.edition || 'base' } = {}) => instantiateCard(c.id, upgraded, run.uidCounter, edition);
 const trocar = (run, c, nova) => { run.deck = run.deck.map((x) => (x.uid === c.uid ? nova : x)); };
@@ -20,15 +19,13 @@ const curar = (run, hp) => { run.hp = Math.min(run.maxHp, run.hp + hp); };
 const ficha = (rel) => `<b>${rel.name}</b>. ${rel.desc}`;
 
 function ganharReliquia(run, rng) {
-  const novas = reliquiasNovas(run);
-  if (!novas.length) return null;
-  const rel = pick(novas, rng);
-  run.relics.push(rel.id);
+  const rel = sortearReliquia(run, rng);
+  if (rel) run.relics.push(rel.id);
   return rel;
 }
 
-function cartaDoHeroi(run, upgraded, edition, rng) {
-  const pool = CARDS.filter((x) => x.hero === run.heroId && x.rarity !== 'starter' && usefulEdition(x, edition) === edition);
+function cartaDoHeroi(run, upgraded, edition, rng, exceto = null) {
+  const pool = CARDS.filter((x) => x.id !== exceto && x.hero === run.heroId && x.rarity !== 'starter' && usefulEdition(x, edition) === edition);
   const c = pick(pool, rng);
   return instantiateCard(c.id, upgraded, run.uidCounter, edition);
 }
@@ -115,12 +112,12 @@ export const EVENT_ACTIONS = {
     return { sound: 'heal', title: 'Água limpa', text: `Você recuperou ${h} HP. O próximo combate começa com +35 de Limite.` };
   },
   sacrificeForRareCard(run, { rng }) {
-    perder(run, 8);
+    perder(run, 12);
     const pool = CARDS.filter((x) => (x.rarity === 'rare' || x.rarity === 'legendary') && (x.hero === 'any' || x.hero === run.heroId));
     const c = pick(pool, rng);
-    const nova = instantiateCard(c.id, true, run.uidCounter, 'polychrome');
+    const nova = instantiateCard(c.id, true, run.uidCounter);
     run.deck.push(nova);
-    return { sound: 'ult', title: 'Algo olhou de volta', text: `Você perdeu 8 HP e aprendeu <b>${nova.name}</b>, em edição Prismática.` };
+    return { sound: 'ult', title: 'Algo olhou de volta', text: `Você perdeu 12 HP e aprendeu <b>${nova.name}</b>.` };
   },
   gamble(run, { rng }) {
     const ganhou = rng() < 0.5;
@@ -146,7 +143,7 @@ export const EVENT_ACTIONS = {
     return { sound: 'ult', title: 'Duas iguais', text: `Você perdeu 7 HP e agora tem mais uma <b>${card.name}</b>.` };
   },
   transformCard(run, { card, rng }) {
-    const nova = cartaDoHeroi(run, true, 'base', rng);
+    const nova = cartaDoHeroi(run, false, 'base', rng, card.id);
     trocar(run, card, nova);
     return { sound: 'ult', title: 'Troca feita', text: `<b>${card.name}</b> virou <b>${nova.name}</b>.` };
   },

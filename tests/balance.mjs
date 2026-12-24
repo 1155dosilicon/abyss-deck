@@ -1,19 +1,25 @@
 // Simulador de balanceamento: bots jogam runs completas (10 fases).
-// Uso: node tests/balance.mjs [heroi|todos] [runs] [adaptive|easy|normal|hard] [bom|casual|novato]
+// Uso: node tests/balance.mjs [heroi|todos] [runs] [adaptive|easy|normal|hard] [esperto|bom|casual|novato] [seed]
+// Com seed o resultado se repete.
+// esperto: joga como o bom, mas escolhe carta pela força medida (tests/forca-cartas.json) e resolve loja e eventos de verdade.
 // Na dificuldade adaptive cada jogador faz 8 descidas seguidas e o jogo aprende entre elas.
 // bom: lê a prévia e escolhe a melhor jogada. casual: erra bastante, mal usa Escudo e poção.
 // novato: joga cartas ao acaso até acabar a mana.
+import fs from 'node:fs';
 import { CARDS, instantiateCard } from '../src/data/cards.js';
-import { RELICS } from '../src/data/relics.js';
 import { ajustarAposLuta, nivelAposRun } from '../src/engine/adapt.js';
 import * as E from '../src/engine/combat.js';
+import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from '../src/engine/events.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds } from '../src/engine/mapgen.js';
+import { createRng } from '../src/engine/rng.js';
 
 const heroes = process.argv[2] && process.argv[2] !== 'todos' ? [process.argv[2]] : ['swordsman', 'arcanist', 'guardian'];
 const RUNS = Number(process.argv[3] || 200);
 const DIFF = process.argv[4] || 'normal';
 const NIVEL = process.argv[5] || 'bom';
-const { erro, medo } = { bom: { erro: 0, medo: 1 }, casual: { erro: 0.4, medo: 0.4 }, novato: { erro: 1, medo: 0 } }[NIVEL];
+const ESPERTO = NIVEL === 'esperto';
+const { erro, medo } = { esperto: { erro: 0, medo: 1 }, bom: { erro: 0, medo: 1 }, casual: { erro: 0.4, medo: 0.4 }, novato: { erro: 1, medo: 0 } }[NIVEL];
+if (process.argv[6]) Math.random = createRng(Number(process.argv[6]));
 const errou = () => Math.random() < erro;
 const SEGUIDAS = 8;
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -42,6 +48,24 @@ function score(c, card, enemy, inc) {
   return card.cost ? s / card.cost : s + 5;
 }
 
+// Força de cada carta: quanto a vitória muda (em pontos, pela metade) quando se pega em vez de pular.
+const FORCA = JSON.parse(fs.readFileSync(new URL('./forca-cartas.json', import.meta.url)));
+const forca = (h, c) => (FORCA[h][c.id] ?? 0) + (c.upgraded ? 1 : 0) + (c.edition !== 'base' ? 1.5 : 0);
+const melhorCarta = (h, cartas) => cartas.reduce((a, b) => (forca(h, b) > forca(h, a) ? b : a));
+
+const PREFERE = ['sacrificeForRareCard', 'upgradeTwoRandom', 'transformCard', 'demonPact', 'sacrificeForRelic', 'upgradeChosen', 'gambleBlood'];
+const CURAM = ['heal50AndLimit', 'heal20', 'potionAndHeal'];
+function evento(run) {
+  const ev = pickRoomEvent(run);
+  run.seenEvents.push(ev.id);
+  const abertas = ev.choices.map((c) => c).filter((c) => canChooseEvent(run, c));
+  const ordem = run.hp < run.maxHp * 0.55 ? [...CURAM, ...PREFERE] : PREFERE;
+  const acao = ordem.find((a) => abertas.some((c) => c.action === a)) || rnd(abertas).action;
+  const pool = eventCardPool(run, acao);
+  const alvo = pool && (['freeRemoveCard', 'transformCard'].includes(acao) ? pool.find((c) => c.rarity === 'starter') || pool[0] : melhorCarta(run.heroId, pool));
+  resolveEventChoice(run, acao, { cardUid: alvo?.uid });
+}
+
 function fight(run, stage) {
   const c = E.startCombat(run, stage);
   let guard = 0;
@@ -49,7 +73,7 @@ function fight(run, stage) {
     let plays = 0;
     while (c.phase === 'player' && plays++ < 40) {
       if (run.limit >= run.maxLimit) { E.activateLimitBreak(c); continue; }
-      if (run.potions.length && (NIVEL === 'bom' ? stage.type !== 'combat' || run.hp < run.maxHp * 0.35 : run.hp < run.maxHp * 0.3)) {
+      if (run.potions.length && (NIVEL === 'bom' || ESPERTO ? stage.type !== 'combat' || run.hp < run.maxHp * 0.35 : run.hp < run.maxHp * 0.3)) {
         const i = run.potions.findIndex((p) => p !== 'ruby_potion' || run.hp < run.maxHp - 24);
         if (i >= 0) { E.usePotion(c, i); continue; }
       }
@@ -96,7 +120,7 @@ for (const h of heroes) {
       const u = run.deck.map((c, i) => [c, i]).filter(([c]) => !c.upgraded);
       if (u.length) { const [c, i] = rnd(u); run.deck[i] = instantiateCard(c.id, true, run.uidCounter, c.edition); }
     };
-    const relic = () => { const a = RELICS.filter((x) => x.rarity !== 'starter' && !run.relics.includes(x.id)); if (a.length) run.relics.push(rnd(a).id); };
+    const relic = () => { const x = E.sortearReliquia(run); if (x) run.relics.push(x.id); };
     while (alive) {
       const nos = getReachableNodeIds(map).map((id) => getNodeById(map, id));
       if (!nos.length) break;
@@ -119,17 +143,24 @@ for (const h of heroes) {
         run.gold += rw.gold;
         if (rw.relic) run.relics.push(rw.relic.id);
         if (rw.potion && run.potions.length < 3) run.potions.push(rw.potion.id);
+        if (ESPERTO) {
+          const c = melhorCarta(h, rw.cards);
+          if (forca(h, c) > 0) run.deck.push(c);
+        }
         const ordem = ['common', 'uncommon', 'rare', 'legendary'];
-        run.deck.push(errou() ? rnd(rw.cards) : rw.cards.sort((a, b) => ordem.indexOf(b.rarity) - ordem.indexOf(a.rarity))[0]);
+        if (!ESPERTO) run.deck.push(errou() ? rnd(rw.cards) : rw.cards.sort((a, b) => ordem.indexOf(b.rarity) - ordem.indexOf(a.rarity))[0]);
         if (node.type === 'boss') run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * E.CURA_CHEFE));
       } else if (node.type === 'rest') {
         if (hp < 0.65) run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * E.CURA_FOGUEIRA)); else upgrade();
       } else if (node.type === 'treasure') {
-        run.gold += 45; relic();
+        run.gold += 22; relic();
       } else if (node.type === 'shop') {
         const s = E.generateShopInventory(run, run.floor);
         for (const it of s.relics) if (run.gold >= it.price) { run.gold -= it.price; run.relics.push(it.relic.id); }
         if (run.gold >= s.removePrice) { run.gold -= s.removePrice; const i = run.deck.findIndex((c) => c.rarity === 'starter'); if (i >= 0) run.deck.splice(i, 1); }
+        if (ESPERTO) for (const it of s.cards) if (run.gold >= it.price && forca(h, it.card) >= 4) { run.gold -= it.price; run.deck.push(it.card); }
+      } else if (ESPERTO) {
+        evento(run);
       } else if (hp < 0.5) run.hp += Math.round(run.maxHp * 0.25); else upgrade();
     }
     nivel = nivelAposRun(run, alive);

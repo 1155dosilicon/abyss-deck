@@ -1,10 +1,20 @@
 // Geração de recompensas pós-combate e estoque do mercador.
 
 import { CARDS, instantiateCard } from '../data/cards.js';
-import { POTIONS } from '../data/potions.js';
-import { RELICS } from '../data/relics.js';
+import { POTIONS, POTION_MAP } from '../data/potions.js';
+import { RELICS, RELIC_MAP } from '../data/relics.js';
+import { FASES } from '../data/stages.js';
 import { getRelicObjs, usefulEdition } from './effects.js';
 import { shuffle } from './rng.js';
+
+const PESO_RELIQUIA = { common: 4, uncommon: 4, rare: 3, legendary: 1.5 };
+
+/** Sorteia uma relíquia que a run ainda não tem; as lendárias saem menos. Devolve null se não sobrou nenhuma. */
+export function sortearReliquia(run, rng = Math.random) {
+  const novas = RELICS.filter((r) => r.rarity !== 'starter' && !(run.relics || []).includes(r.id));
+  let roll = rng() * novas.reduce((s, r) => s + PESO_RELIQUIA[r.rarity], 0);
+  return novas.find((r) => (roll -= PESO_RELIQUIA[r.rarity]) <= 0) || novas.at(-1) || null;
+}
 
 export function generateRewards(run, stage, rng = Math.random) {
   const goldRelic = getRelicObjs(run).reduce((a, r) => a + (r.hook?.bonusGold || 0), 0);
@@ -25,11 +35,13 @@ export function generateRewards(run, stage, rng = Math.random) {
   for (let i = 0; i < 3; i++) {
     const candidates = pool.filter((c) => !used.has(c.id));
     if (candidates.length === 0) break;
-    const total = candidates.reduce((s, c) => s + (weights[c.rarity] || 10), 0);
+    // As cartas do próprio herói saem mais, para uma descida não parecer com a outra.
+    const peso = (c) => (weights[c.rarity] || 10) * (c.hero === run.heroId ? 1.5 : 1);
+    const total = candidates.reduce((s, c) => s + peso(c), 0);
     let roll = rng() * total;
     let chosen = candidates[0];
     for (const c of candidates) {
-      roll -= weights[c.rarity] || 10;
+      roll -= peso(c);
       if (roll <= 0) {
         chosen = c;
         break;
@@ -49,14 +61,8 @@ export function generateRewards(run, stage, rng = Math.random) {
 
   run.semRara = picks.some((c) => c.rarity === 'rare' || c.rarity === 'legendary') ? 0 : (run.semRara || 0) + 1;
 
-  let relic = null;
   const wantRelic = stage.type === 'boss' || stage.type === 'elite' || (stage.floor >= 2 && rng() < 0.08);
-  if (wantRelic) {
-    const available = RELICS.filter((r) => r.rarity !== 'starter' && !run.relics.includes(r.id));
-    if (available.length > 0) {
-      relic = available[Math.floor(rng() * available.length)];
-    }
-  }
+  const relic = wantRelic ? sortearReliquia(run, rng) : null;
 
   let potion = null;
   const hasBeltRoom = (run.potions || []).length < (run.maxPotions || 3);
@@ -89,9 +95,12 @@ export function generateShopInventory(run, floor = 0, rng = Math.random) {
     RELICS.filter((r) => r.rarity !== 'starter' && !run.relics.includes(r.id)),
     rng
   );
+  // Depois de um chefe o mercador disputa com o baú, e na primeira parada ninguém tem ouro: relíquias em oferta.
+  const desconto = FASES[floor - 1]?.type === 'boss' ? 0.5 : floor === 1 ? 0.7 : 1;
   const relics = availRelics.slice(0, 2).map((r) => ({
     relic: r,
-    price: r.price || 90,
+    price: Math.round((r.price || 90) * desconto),
+    sale: desconto < 1,
     sold: false,
   }));
 
@@ -104,4 +113,23 @@ export function generateShopInventory(run, floor = 0, rng = Math.random) {
 
   const removePrice = 45 + (run.cardRemovals || 0) * 15;
   return { cards, relics, potions, removePrice, removedThisVisit: false };
+}
+
+/** Estoque em formato de save: só ids, preços e o que já foi vendido. */
+export function guardarLoja(inv) {
+  return {
+    ...inv,
+    cards: inv.cards.map(({ card, ...e }) => ({ ...e, id: card.id, upgraded: card.upgraded, edition: card.edition })),
+    relics: inv.relics.map(({ relic, ...e }) => ({ ...e, id: relic.id })),
+    potions: inv.potions.map(({ potion, ...e }) => ({ ...e, id: potion.id })),
+  };
+}
+
+export function reabrirLoja(run, salva) {
+  return {
+    ...salva,
+    cards: salva.cards.map(({ id, upgraded, edition, ...e }) => ({ ...e, card: instantiateCard(id, upgraded, run.uidCounter, edition) })),
+    relics: salva.relics.map(({ id, ...e }) => ({ ...e, relic: RELIC_MAP[id] })),
+    potions: salva.potions.map(({ id, ...e }) => ({ ...e, potion: POTION_MAP[id] })),
+  };
 }

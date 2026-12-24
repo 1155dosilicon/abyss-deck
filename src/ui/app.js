@@ -10,9 +10,9 @@ import { ajustarAposLuta, lerNivel } from '../engine/adapt.js';
 import { CURA_CHEFE, createRun } from '../engine/combat.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds } from '../engine/mapgen.js';
 import { loadSavedRun, loadSettings, loadStats, recordFloorReached, saveActiveRun, saveSettings, saveStats } from '../engine/storage.js';
-import { desenharPocoes, desenharReliquias, encerrarTurno, iniciarBatalha, teclaBatalha, usarLimite } from './batalha.js';
+import { desenharPocoes, desenharReliquias, encerrarTurno, fecharTutorial, iniciarBatalha, teclaBatalha, tutorialAberto, usarLimite } from './batalha.js';
 import { abrirConquistas, contagem, registrar } from './conquistas.js';
-import { ligarDicas } from './dica.js';
+import { atualizarDica, ligarDicas } from './dica.js';
 import { $, closeModal, modalAberto, nav, openModal, showScreen, state, telaAtiva } from './estado.js';
 import { canvasFx } from './fx-canvas.js';
 import { uiIcon } from './icons.js';
@@ -22,7 +22,7 @@ import { pixelar } from './tela.js';
 
 const PARADAS = {
   event: { icon: 'question', label: 'Encontro', desc: 'Alguém, ou alguma coisa, no caminho. Risco e prêmio.' },
-  treasure: { icon: 'treasure', label: 'Baú', desc: 'Uma relíquia, ouro e uma poção.' },
+  treasure: { icon: 'treasure', label: 'Baú', desc: 'Uma relíquia e um pouco de ouro.' },
   shop: { icon: 'shop', label: 'Mercador', desc: 'Cartas, relíquias, poções e remoção de carta.' },
   rest: { icon: 'camp', label: 'Fogueira', desc: 'Curar, forjar ou encantar uma carta.' },
 };
@@ -133,6 +133,7 @@ function escolherNo(no) {
 
 function sairDaSala() {
   state.run.pendingNodeId = null;
+  state.run.loja = null;
   saveActiveRun(state.run);
 }
 
@@ -248,7 +249,7 @@ function abrirMapa(soOlhar = false) {
     b.disabled = !aberto || soOlhar;
     if (!b.disabled) {
       b.addEventListener('mouseenter', () => sound.play('hover'));
-      b.addEventListener('click', () => { nos.querySelectorAll('button').forEach((x) => { x.disabled = true; }); escolherNo(no); });
+      b.addEventListener('click', (e) => { if (e.detail > 1) return; /* resto de um duplo clique na janela que fechou */ nos.querySelectorAll('button').forEach((x) => { x.disabled = true; }); escolherNo(no); });
     }
     nos.appendChild(b);
   }
@@ -303,8 +304,14 @@ function abrirOpcoes() {
   desenharDiario(); // com a janela já aberta: o relógio para aqui
 }
 
+/** A luta já acabou, mas a tela ainda anima o último golpe. */
+const lutaDecidida = () => ['won', 'lost'].includes(state.combat?.phase) && modalAberto()?.id !== 'modal-parada'
+  && (telaAtiva('battle-screen') || state.mapInspectOnly);
+
 function sairParaMenu() {
   closeModal('modal-opcoes');
+  if (lutaDecidida()) return; // sair agora desfaria a derrota ou perderia o prêmio
+  closeModal('modal-parada');
   // Sala em andamento já foi salva na entrada; salvar aqui gravaria a vida do meio da luta.
   if (state.run && !state.run.pendingNodeId) saveActiveRun(state.run);
   abrirTitulo();
@@ -328,6 +335,7 @@ clique('btn-dificuldade', () => {
   state.difficulty = DIFFICULTIES[(i + 1) % DIFFICULTIES.length].id;
   saveSettings({ modo: state.difficulty });
   desenharTitulo();
+  atualizarDica($('btn-dificuldade'));
 });
 document.querySelectorAll('[data-op="som"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ muted: sound.toggleMute() }); sound.play('click'); desenharOpcoes(); }));
 document.querySelectorAll('[data-op="musica"]').forEach((b) => b.addEventListener('click', () => { saveSettings({ musica: sound.toggleMusic() }); desenharOpcoes(); }));
@@ -368,20 +376,31 @@ clique('btn-mapa', alternarMapa, null);
 clique('btn-voltar-luta', alternarMapa, null);
 clique('btn-fim', encerrarTurno, null);
 clique('btn-limite', usarLimite, null);
-clique('tutorial-ok', () => { saveSettings({ tutorialDone: true }); $('tutorial').classList.add('oculto'); });
+clique('tutorial-ok', fecharTutorial);
+$('parada').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-parada]');
+  if (!b) return;
+  sound.play('click');
+  if (b.dataset.parada === 'baralho') abrirCartas('baralho'); else abrirOpcoes();
+});
+// Depois de um clique do mouse o botão não guarda o foco: Espaço continua encerrando o turno.
+document.addEventListener('click', (e) => { if (e.detail > 0) e.target.closest('.tela button')?.blur(); });
 ligarDicas(() => state.dragging);
 
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const modal = modalAberto();
+  const solto = document.querySelector('.modal.solto:not(.oculto)');
+  const naParada = !solto && modal?.id === 'modal-parada' && !$('parada').querySelector('.fim');
   if (k === 'escape') {
-    const solto = document.querySelector('.modal.solto:not(.oculto)');
-    if (solto) closeModal(solto.id);
-    else if (telaAtiva('map-screen') && state.mapInspectOnly) alternarMapa();
-    else if (!modal && !telaAtiva('title-screen')) abrirOpcoes();
+    if (state.dragging) window.dispatchEvent(new PointerEvent('pointercancel'));
+    else if (solto) closeModal(solto.id);
+    else if (!modal && telaAtiva('battle-screen') && tutorialAberto()) fecharTutorial();
+    else if (!modal && telaAtiva('map-screen') && state.mapInspectOnly) alternarMapa();
+    else if ((!modal || naParada) && !telaAtiva('title-screen')) abrirOpcoes();
   } else if (!modal && k === 'm') alternarMapa();
-  else if (!modal && k === 'd' && !telaAtiva('title-screen')) abrirCartas('baralho');
+  else if ((!modal || naParada) && k === 'd' && !telaAtiva('title-screen')) abrirCartas('baralho');
   else if (telaAtiva('battle-screen')) teclaBatalha(e);
 });
 

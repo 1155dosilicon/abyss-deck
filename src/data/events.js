@@ -23,8 +23,8 @@ export const SHRINE_EVENTS = [
       {
         id: 'take_gold',
         label: 'Recolher Oferendas',
-        desc: 'Ganha +35 Ouro sem risco.',
-        action: 'gainGold35',
+        desc: 'Ganha +60 Ouro sem risco.',
+        action: 'gainGold60',
       },
     ],
   },
@@ -70,15 +70,15 @@ export const SHRINE_EVENTS = [
       {
         id: 'legendary_gaze',
         label: 'Contemplar o Abismo',
-        desc: 'Perde 8 HP e recebe 1 carta Rara ou Lendária aprimorada (+).',
+        desc: 'Perde 12 HP e recebe 1 carta Rara ou Lendária aprimorada (+).',
         risk: true,
         action: 'sacrificeForRareCard',
       },
       {
         id: 'collect_coins',
         label: 'Coletar Moedas do Fundo',
-        desc: 'Ganha +45 Ouro.',
-        action: 'gainGold45',
+        desc: 'Ganha +70 Ouro.',
+        action: 'gainGold70',
       },
     ],
   },
@@ -96,8 +96,8 @@ export const SHRINE_EVENTS = [
     text: 'Seu reflexo segura uma carta sua, idêntica, e a estende para fora do vidro.',
     choices: [
       { id: 'dup', label: 'Pegar a Carta', desc: 'Perde 7 HP e duplica 1 carta do seu baralho.', costHp: 7, risk: true, action: 'duplicateCard' },
-      { id: 'transform', label: 'Trocar com o Reflexo', desc: 'Transforma 1 carta em outra aleatória, já aprimorada.', action: 'transformCard' },
-      { id: 'break', label: 'Quebrar o Espelho', desc: 'Vende os cacos por 40 Ouro.', action: 'gainGold40' },
+      { id: 'transform', label: 'Trocar com o Reflexo', desc: 'Transforma 1 carta em outra aleatória do seu herói.', action: 'transformCard' },
+      { id: 'break', label: 'Quebrar o Espelho', desc: 'Vende os cacos por 65 Ouro.', action: 'gainGold65' },
     ],
   },
   {

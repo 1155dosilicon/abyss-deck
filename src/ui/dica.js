@@ -4,6 +4,7 @@ import { KEYWORD_GLOSSARY } from '../data/cards.js';
 import { u } from './tela.js';
 
 let pausa = 0;
+let ultima = [0, 0];
 const caixa = () => document.getElementById('dica');
 
 export function mostrarDica(x, y, titulo, corpo, chaves = []) {
@@ -15,6 +16,7 @@ export function mostrarDica(x, y, titulo, corpo, chaves = []) {
 }
 
 function posicionar(x, y) {
+  ultima = [x, y];
   const el = caixa();
   const m = 6 * u();
   const { width, height } = el.getBoundingClientRect();
@@ -47,6 +49,11 @@ export function dicaAcima(alvo, chaves) {
 /** Termos do glossário citados num texto. */
 export function termosDe(texto) {
   return Object.keys(KEYWORD_GLOSSARY).filter((k) => texto.includes(k)).slice(0, 3);
+}
+
+/** O texto do elemento mudou com a dica dele aberta. */
+export function atualizarDica(el) {
+  if (!caixa().classList.contains('oculto') && el.matches(':hover')) mostrarDica(...ultima, el.dataset.tipTitle || '', el.dataset.tip || '');
 }
 
 export function ligarDicas(bloqueada) {

@@ -93,7 +93,7 @@
       <h2>Como lutar</h2>
       <p>O balão sobre o inimigo mostra o próximo golpe dele. Escudo segura o dano.</p>
       <p>Bata com o elemento da <b>fraqueza</b>, ao lado dos losangos. Sem losangos é <b>BREAK</b>: ele perde o turno.</p>
-      <p>Clique ou arraste as cartas. Teclas: 1 a 9 joga, E encerra, Tab troca o alvo.</p>
+      <p>Clique ou arraste as cartas. Teclas: 1 a 9 joga, Z, X e C bebem poções, E encerra, Tab troca o alvo.</p>
       <button class="botao forte" id="tutorial-ok">Entendi</button>
     </aside>
 
@@ -103,12 +103,12 @@
     <div id="corte-limite"></div>
   </section>
 
-  <div id="modal-parada" class="modal oculto"><div id="parada" class="quadro janela"></div></div>
+  <div id="modal-parada" class="modal oculto"><div id="parada" class="quadro janela" tabindex="-1"></div></div>
   <div id="modal-lista" class="modal solto oculto">
-    <div class="quadro janela"><header><h2 id="lista-titulo"></h2><button class="botao" data-fecha="modal-lista">Fechar</button></header><div id="lista-corpo"></div></div>
+    <div class="quadro janela" tabindex="-1"><header><h2 id="lista-titulo"></h2><button class="botao" data-fecha="modal-lista">Fechar</button></header><div id="lista-corpo"></div></div>
   </div>
   <div id="modal-opcoes" class="modal solto oculto">
-    <div class="quadro">
+    <div class="quadro" tabindex="-1">
       <nav class="menu">
         <button data-op="som"></button>
         <button data-op="musica"></button>

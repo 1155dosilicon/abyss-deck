@@ -21,7 +21,7 @@ import {
   usefulEdition,
 } from './effects.js';
 import { advanceIntent, computeEnemyIntent, createEnemyInstance, estimateEnemyDamage } from './enemy.js';
-import { generateRewards, generateShopInventory } from './rewards.js';
+import { generateRewards, generateShopInventory, sortearReliquia } from './rewards.js';
 import { combatRng, seedFrom, shuffle } from './rng.js';
 import { DOT_STATUSES, emptyStatus } from './status.js';
 
@@ -37,6 +37,7 @@ export {
   generateShopInventory,
   getRelicObjs,
   shuffle,
+  sortearReliquia,
   usefulEdition,
 };
 

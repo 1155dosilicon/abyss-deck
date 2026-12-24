@@ -12,13 +12,13 @@ import {
 import { TOTAL_FASES } from '../data/stages.js';
 import { criarFatos, observar } from '../engine/achievements.js';
 import { STATUS_DEFS } from '../engine/status.js';
-import { loadSettings, loadStats, saveStats } from '../engine/storage.js';
+import { loadSettings, loadStats, saveSettings, saveStats } from '../engine/storage.js';
 import { copiarPele } from './brilho.js';
 import { formatCardDesc, renderCardEl } from './carta.js';
 import { recolherAviso } from './conquistas.js';
 import { dicaAcima, esconderDica } from './dica.js';
 import { mostrarFaixa, pausaDeImpacto, spawnElementFx, spawnFloatingText, spawnSpeechBubble, triggerLimitCutIn, triggerShake } from './effects.js';
-import { $, closeModal, modalAberto, reanimar, showScreen, sleep, sorteia, state } from './estado.js';
+import { $, closeModal, modalAberto, reanimar, showScreen, sleep, sorteia, state, telaAtiva } from './estado.js';
 import { canvasFx } from './fx-canvas.js';
 import { uiIcon } from './icons.js';
 import { pixelar, u } from './tela.js';
@@ -44,18 +44,31 @@ export function iniciarBatalha(stage, { venceu, perdeu }) {
   Object.assign(state, { combat: c, fatos: criarFatos(), busy: false, enemyPhase: false, actionQueue: [], hoveredCard: null, dragging: null });
   $('mao').innerHTML = '';
   $('conta').classList.add('oculto');
-  $('tutorial').classList.toggle('oculto', loadSettings().tutorialDone);
+  const ensina = !loadSettings().tutorialDone;
+  $('tutorial').classList.toggle('oculto', !ensina);
   montarCombatentes();
   showScreen('battle-screen');
   recolherAviso();
   renderBattle();
   sound.play('shuffle');
   sound.tema(stage.type !== 'boss' ? 'luta' : stage.floor === TOTAL_FASES ? 'final' : 'chefe');
+  if (!ensina) apresentar(c); // senão, espera o tutorial fechar
+}
+
+function apresentar(c) {
   mostrarFaixa(c.stage.name, c.stage.intro, 'longa');
   setTimeout(() => {
     const falante = c.enemies.find((e) => e.quotes.length && e.hp > 0);
     if (state.combat === c && falante) spawnSpeechBubble(ancoraDe(falante.uid), sorteia(falante.quotes));
   }, 2700);
+}
+
+export const tutorialAberto = () => !$('tutorial').classList.contains('oculto');
+export function fecharTutorial() {
+  saveSettings({ tutorialDone: true });
+  $('tutorial').classList.add('oculto');
+  const c = state.combat;
+  if (c && c.turn === 1 && !c.actionLog.length) apresentar(c);
 }
 
 function montarCombatentes() {
@@ -105,6 +118,8 @@ export function renderBattle() {
   renderHand();
 }
 
+const TECLAS_POCAO = ['z', 'x', 'c'];
+
 export function desenharPocoes(el, usavel) {
   el.innerHTML = '';
   for (let i = 0; i < (state.run.maxPotions || 3); i++) {
@@ -112,7 +127,8 @@ export function desenharPocoes(el, usavel) {
     const b = document.createElement('button');
     b.className = `pocao ${p ? '' : 'vazia'}`;
     b.innerHTML = p ? uiIcon(p.icon) : '';
-    b.dataset.tipTitle = p ? p.name : 'Espaço de poção';
+    b.dataset.tipTitle = p ? `${p.name}${usavel && TECLAS_POCAO[i] ? ` (${TECLAS_POCAO[i].toUpperCase()})` : ''}` : 'Espaço de poção';
+    b.setAttribute('aria-label', b.dataset.tipTitle);
     b.dataset.tip = p ? `${p.desc}${usavel ? ' Clique para beber: não gasta Mana.' : ''}` : 'Vazio.';
     b.disabled = !p || !usavel || !podeAgir();
     if (p && usavel) b.addEventListener('click', (e) => { if (e.detail < 2) usarPocao(i); });
@@ -219,7 +235,7 @@ function renderHand() {
   lim.disabled = !ativo || run.limit < run.maxLimit;
   lim.innerHTML = `${uiIcon('limit')}<span>${run.limit >= run.maxLimit ? 'Limite (Q)' : `Limite ${Math.floor((run.limit / run.maxLimit) * 100)}%`}</span>`;
   lim.dataset.tipTitle = hero.limitName;
-  lim.dataset.tip = `${hero.limitDesc} O Limite enche quando você causa e recebe dano.`;
+  lim.dataset.tip = `${hero.limitDesc} O Limite enche ao jogar cartas, apanhar e causar BREAK.`;
   const fim = $('btn-fim');
   fim.disabled = !ativo;
   fim.classList.toggle('sugerido', ativo && lim.disabled && !c.hand.some((x) => x.cost <= c.player.energy));
@@ -354,7 +370,7 @@ function ligarCartaDaMao(card, el) {
       state.hoveredCard = null;
       el.classList.remove('arrastando');
       limparPrevia();
-      if (ev.type === 'pointercancel') return;
+      if (ev.type === 'pointercancel' || modalAberto() || !telaAtiva('battle-screen')) return;
       const uid = arrastou ? sob(ev)?.dataset.uid : null;
       if (arrastou && !uid && ev.clientY > $('mao').getBoundingClientRect().top) return; // devolveu para a mão
       jogarCarta(card, uid);
@@ -458,11 +474,16 @@ function voarCarta(el) {
   setTimeout(() => copia.remove(), 260);
 }
 
+/** Alvo no momento do comando: trocar de alvo com a jogada na fila não a desvia. */
+const miraAtual = () => state.combat?.enemies[state.combat.selectedEnemyIndex]?.uid;
+const alvoDe = (c, uid) => c.enemies.find((e) => e.uid === uid && e.hp > 0) || c.enemies[c.selectedEnemyIndex];
+
 export function jogarCarta(card, uidAlvo = null) {
+  const mira = uidAlvo || miraAtual();
   executar(async (c) => {
     if (!c.hand.includes(card)) return;
     if (card.cost > c.player.energy) { semMana(); return; }
-    const alvo = c.enemies.find((e) => e.uid === uidAlvo && e.hp > 0) || c.enemies[c.selectedEnemyIndex];
+    const alvo = alvoDe(c, mira);
     if (uidAlvo && card.target === 'enemy') c.selectedEnemyIndex = c.enemies.indexOf(alvo);
     const el = document.querySelector(`#mao [data-uid="${card.uid}"]`);
     const res = playCard(c, card.uid, alvo?.uid);
@@ -482,16 +503,22 @@ export function jogarCarta(card, uidAlvo = null) {
 
 function usarPocao(i) {
   const id = state.run.potions[i];
-  executar(async (c) => {
-    if (state.run.potions[i] !== id) return;
-    const res = usePotion(c, i, c.enemies[c.selectedEnemyIndex]?.uid);
+  if (!id || state.actionQueue.some((a) => a.pocao === i)) return; // a mesma já está na fila
+  const mira = miraAtual();
+  const beber = async (c) => {
+    // Outra poção bebida antes na fila encolhe o cinto: acha esta pelo id.
+    const lugar = state.run.potions[i] === id ? i : state.run.potions.indexOf(id);
+    if (lugar < 0) return;
+    const res = usePotion(c, lugar, alvoDe(c, mira)?.uid);
     if (!res.ok) return;
     sound.play('potion');
     spawnElementFx($('hero-corpo'), res.potion.fx || 'heal');
     renderHud();
     renderHand();
     await animarEventos(res.events, res.potion.fx || 'arcane', false);
-  });
+  };
+  beber.pocao = i;
+  executar(beber);
 }
 
 export function usarLimite() {
@@ -678,13 +705,20 @@ async function animarEventos(eventos, fxPadrao, turnoInimigo) {
 export function teclaBatalha(e) {
   if (modalAberto() || e.repeat) return;
   const k = e.key.toLowerCase();
-  if (k >= '1' && k <= '9') {
+  const noBotao = Boolean(e.target.closest?.('button')); // Enter e Espaço são do botão em foco
+  if (k === 'enter' && tutorialAberto() && !noBotao) {
+    e.preventDefault();
+    fecharTutorial();
+  } else if (k >= '1' && k <= '9') {
     const card = state.combat?.hand[Number(k) - 1];
     if (card) jogarCarta(card);
   } else if (k === 'tab') {
+    // Com um inimigo só, ou com Shift, o Tab anda pelos botões.
+    if (e.shiftKey || state.combat.enemies.filter((x) => x.hp > 0).length < 2) return;
     e.preventDefault();
     trocarAlvo();
-  } else if (k === 'e' || k === ' ') {
+  } else if (TECLAS_POCAO.includes(k)) usarPocao(TECLAS_POCAO.indexOf(k));
+  else if (k === 'e' || (k === ' ' && !noBotao)) {
     e.preventDefault();
     encerrarTurno();
   } else if (k === 'q') usarLimite();

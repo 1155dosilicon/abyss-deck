@@ -26,7 +26,10 @@ export function observar(fatos, eventos) {
       f.cartasNoTurno += 1;
       f.maxCartas = Math.max(f.maxCartas, f.cartasNoTurno);
       if (CARD_MAP[ev.cardId]?.type === 'attack') f.ataques += 1;
-      if (['fire', 'ice', 'lightning'].includes(ev.element) && !f.elementosNoTurno.includes(ev.element)) f.elementosNoTurno.push(ev.element);
+      // Há cartas com mais de um elemento (Prisma Triplo): vale o da carta e o de cada efeito dela.
+      for (const el of [ev.element, ...(CARD_MAP[ev.cardId]?.effects || []).map((e) => e.element)]) {
+        if (['fire', 'ice', 'lightning'].includes(el) && !f.elementosNoTurno.includes(el)) f.elementosNoTurno.push(el);
+      }
       f.maxElementos = Math.max(f.maxElementos, f.elementosNoTurno.length);
     } else if (ev.kind === 'enemyDamage') {
       f.maxGolpe = Math.max(f.maxGolpe, ev.gross || 0);

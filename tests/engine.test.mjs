@@ -24,11 +24,14 @@ import {
   previewIncomingDamage,
   replayCombat,
   snapshotCombat,
+  sortearReliquia,
   startCombat,
   usePotion,
 } from '../src/engine/combat.js';
+import { applyDamageToEnemy, usefulEdition } from '../src/engine/effects.js';
 import { canChooseEvent, eventCardPool, pickRoomEvent, resolveEventChoice } from '../src/engine/events.js';
 import { buildStageFromMapNode, generateRunMap, getNodeById, getReachableNodeIds, rngDaSala } from '../src/engine/mapgen.js';
+import { guardarLoja, reabrirLoja } from '../src/engine/rewards.js';
 import { createRng } from '../src/engine/rng.js';
 import { validateCatalog } from '../src/engine/validate.js';
 import { avaliar, criarFatos, observar, progresso } from '../src/engine/achievements.js';
@@ -270,6 +273,7 @@ for (const h of HEROES) {
   for (const c of CARDS) {
     for (const v of [instantiateCard(c.id), instantiateCard(c.id, true)]) {
       if (v.effects.some((e) => e.kind === 'energy')) assert.ok(v.exhaust, `${v.name} gera Mana e precisa Esgotar`);
+      if (v.cost === 0 && v.effects.some((e) => e.kind === 'draw')) assert.ok(v.exhaust, `${v.name} custa 0, compra carta e precisa Esgotar`);
     }
   }
   const run = createRun('guardian', 0);
@@ -514,6 +518,97 @@ for (const h of HEROES) {
   dados.set('abyss_deck_stats_v1', '{"runs":4,"bestFase":8}');
   assert.deepEqual(loadStats().vitorias, {}, 'Recordes antigos ganham os campos novos');
   delete globalThis.localStorage;
+}
+
+// 20. Rúnica nunca sai onde não faz nada nem onde fecharia um ciclo de compra
+for (const c of CARDS) {
+  if (usefulEdition(c, 'runic') !== 'runic') continue;
+  for (const up of [false, true]) {
+    const comum = instantiateCard(c.id, up);
+    const runica = instantiateCard(c.id, up, { n: 1 }, 'runic');
+    assert.ok(runica.cost < comum.cost, `${comum.name}: Rúnica sem efeito`);
+    assert.ok(runica.cost > 0 || runica.exhaust || !runica.effects.some((e) => e.kind === 'draw'), `${comum.name}: Rúnica compra de graça`);
+  }
+}
+
+// 21. Trocar com o Reflexo nunca devolve a mesma carta
+{
+  const rng = createRng(5);
+  for (let i = 0; i < 400; i++) {
+    const run = createRun('swordsman', 0, 'normal', 1);
+    const carta = instantiateCard('twin_fang', true, run.uidCounter, 'polychrome');
+    run.deck = [carta];
+    assert.ok(resolveEventChoice(run, 'transformCard', { cardUid: carta.uid, rng }).ok);
+    assert.notEqual(run.deck[0].id, 'twin_fang');
+  }
+}
+
+// 22. Manopla da Ruína: vale para detonação e não perde 1 de dano no arredondamento
+{
+  const run = createRun('swordsman', 0, 'normal', 1);
+  run.relics = ['shatter_gauntlet'];
+  const c = startCombat(run, 10);
+  const alvo = c.enemies[0];
+  Object.assign(alvo, { broken: true, hp: 400, block: 0 });
+  alvo.status.vulnerable = 1;
+  assert.equal(computeDamageBreakdown(20, 'none', c, alvo).total, 57);
+  alvo.status.vulnerable = 0;
+  const eventos = [];
+  applyDamageToEnemy(c, alvo, 20, 'slash', eventos, { rawDirectDamage: true });
+  assert.equal(eventos[0].amount, 38);
+}
+
+// 23. Carta de vários elementos conta todos para Tempestade completa
+{
+  const prisma = CARDS.find((c) => ['fire', 'ice', 'lightning'].every((el) => [c.element, ...c.effects.map((e) => e.element)].includes(el)));
+  assert.ok(prisma, 'Falta uma carta com os três elementos');
+  assert.equal(observar(criarFatos(), [{ kind: 'cardPlayed', cardId: prisma.id, element: prisma.element }]).maxElementos, 3);
+}
+
+// 24. Relíquias: lendária sai menos, nunca repete nem inventa, e a Coroa cobra o preço dela
+{
+  const rng = createRng(9);
+  const run = createRun('guardian', 0, 'normal', 1);
+  const vezes = {};
+  for (let i = 0; i < 6000; i++) { const x = sortearReliquia(run, rng); vezes[x.rarity] = (vezes[x.rarity] || 0) + 1; }
+  const media = (raridade) => vezes[raridade] / RELICS.filter((x) => x.rarity === raridade).length;
+  assert.ok(media('legendary') < media('common') * 0.6);
+  for (let x = sortearReliquia(run, rng); x; x = sortearReliquia(run, rng)) {
+    assert.ok(!run.relics.includes(x.id));
+    run.relics.push(x.id);
+  }
+  assert.equal(run.relics.length, RELICS.filter((x) => x.rarity !== 'starter').length + 1);
+  const rei = createRun('guardian', 0, 'normal', 1);
+  rei.relics.push('runic_crown');
+  const c = startCombat(rei, 2);
+  assert.equal(c.player.maxEnergy, 4);
+  assert.ok(c.enemies.every((e) => e.status.strength === 4));
+}
+
+// 25. Grul e Borin variam entre descidas; Kael'Vorth não. Baú só disputa com loja em oferta
+{
+  const afixos = (n) => new Set([0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9].map((sorteio) => buildStage(n, { sorteio }).affixes.join()));
+  assert.ok(afixos(4).size > 1 && afixos(7).size > 1);
+  assert.deepEqual([...afixos(10)], ['']);
+  for (let seed = 1; seed < 60; seed++) {
+    for (const p of generateRunMap(seed).steps.flat().filter((x) => x.type === 'treasure')) assert.equal(FASES[p.fase - 1].type, 'boss');
+  }
+  const loja = (fase) => generateShopInventory(createRun('arcanist', 0, 'normal', 3), fase, createRng(3)).relics;
+  assert.deepEqual(loja(4).map((x) => x.price), loja(5).map((x) => Math.round(x.price / 2)));
+  assert.ok(loja(4).every((x) => x.sale) && loja(5).every((x) => !x.sale));
+}
+
+// 26. A loja salva reabre igual, com o que já foi vendido
+{
+  const run = createRun('arcanist', 0, 'normal', 3);
+  const inv = generateShopInventory(run, 4, createRng(3));
+  inv.cards[1].sold = true;
+  inv.removedThisVisit = true;
+  const salva = JSON.parse(JSON.stringify(guardarLoja(inv)));
+  const volta = reabrirLoja(run, salva);
+  assert.deepEqual(guardarLoja(volta), salva);
+  assert.deepEqual(volta.cards.map((x) => [x.card.name, x.card.cost, x.price, x.sold]), inv.cards.map((x) => [x.card.name, x.card.cost, x.price, x.sold]));
+  assert.ok(volta.relics.every((x, i) => x.relic === inv.relics[i].relic) && volta.potions.every((x) => x.potion.effects));
 }
 
 console.log('Todos os testes passaram.');
