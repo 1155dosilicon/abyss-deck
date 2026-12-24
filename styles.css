@@ -332,6 +332,31 @@ button.chip:hover { background: var(--pedra); }
 .fim dl { display: flex; justify-content: center; gap: 2.75rem; }
 .fim dt { color: var(--aco); }
 .fim dd { font: 400 1rem/2rem Abismo; color: var(--luz); text-transform: uppercase; }
+.fim-conquistas { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.25rem; margin-top: 1rem; color: var(--aco); }
+.conquista-mini { display: inline-flex; align-items: center; gap: .375rem; color: var(--sol); font-weight: 700; }
+
+/* Conquistas e tempo de jogo */
+#lista-corpo h3 { margin: 1.25rem 0 .5rem; font-weight: 700; color: var(--aco); }
+#lista-corpo ul { list-style: none; margin: 0; }
+.nova { color: var(--sol) !important; font-weight: 700; }
+.conquista > small { flex: none; align-self: flex-start; }
+.conquista:not(.feita) strong { color: var(--aco); }
+.conquista:not(.feita) > .ico { opacity: .4; }
+.conquista.feita { background: var(--pedra); }
+.conquista.feita p, .conquista.feita > small { color: var(--osso); }
+.progresso { height: .5rem; margin-top: .375rem; background: var(--pedra); }
+.progresso i { display: block; height: 100%; background: var(--ouro); }
+.tempo-total { display: flex; gap: 3rem; margin: .5rem 0 1.25rem; }
+.tempo-total dt { color: var(--aco); }
+.tempo-total dd { font: 700 2rem/2.5rem Cripta; color: var(--luz); }
+.tempo-herois { width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; }
+.tempo-herois th, .tempo-herois td { padding: .5rem .75rem; text-align: left; }
+.tempo-herois thead th { font-weight: 400; color: var(--aco); }
+.tempo-herois tbody tr { background: var(--preto); border-top: .25rem solid var(--noite); }
+.tempo-herois tbody { color: var(--luz); }
+#aviso-conquista { position: fixed; z-index: 80; right: 1rem; top: 1rem; width: 23.75rem; display: flex; align-items: center; gap: .875rem; padding: .5rem 1rem .75rem; pointer-events: none; visibility: hidden; transform: translateX(26.25rem); transition: transform .2s steps(6), visibility 0s .2s; }
+#aviso-conquista.mostra { visibility: visible; transform: none; transition: transform .2s steps(6); }
+#aviso-conquista strong { display: block; color: var(--sol); }
 #tutorial { position: absolute; z-index: 28; left: 50%; top: 8.75rem; width: 31.25rem; margin-left: -15.625rem; padding: 1rem 1.5rem 1.25rem; }
 #tutorial p { margin: .625rem 0; }
 #tutorial b { color: var(--sol); }
@@ -342,4 +367,5 @@ button.chip:hover { background: var(--pedra); }
 
 @media (prefers-reduced-motion: reduce) {
   .treme, .treme-forte, .corpo img, .no.aberto, .carta { animation: none !important; }
+  #aviso-conquista { transition: none !important; }
 }

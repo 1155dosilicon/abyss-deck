@@ -254,6 +254,7 @@ function checkVictory(combat, events) {
   if (combat.phase === 'won') return true;
   if (combat.enemies.every((e) => e.hp <= 0)) {
     combat.phase = 'won';
+    combat.stats.hpFinal = combat.run.hp; // antes da cura de vitória
     const postHeal = getRelicObjs(combat.run).reduce((a, r) => a + (r.hook?.postCombatHeal || 0), 0);
     if (postHeal > 0) combat.run.hp = Math.min(combat.run.maxHp, combat.run.hp + postHeal);
     events.push({ kind: 'combatWon', floor: combat.stage.floor });

@@ -1,7 +1,9 @@
 // Validador de integridade do catálogo e dos contratos entre data/, engine/ e ui/.
 // Roda em Node.js sem DOM para dar feedback imediato a humanos e agentes.
 
+import { CONQUISTAS, GRUPOS_CONQUISTA } from '../data/achievements.js';
 import { CARDS, CARD_MAP, ELEMENT_META, RARITY_META, instantiateCard } from '../data/cards.js';
+import { DIFFICULTY_MAP } from '../data/difficulty.js';
 import { ENEMIES, ENEMY_MAP } from '../data/enemies.js';
 import { SHRINE_EVENTS } from '../data/events.js';
 import { HEROES, HERO_MAP } from '../data/heroes.js';
@@ -10,6 +12,7 @@ import { RELICS, RELIC_MAP } from '../data/relics.js';
 import { AFFIXES, BIOMES, FASES } from '../data/stages.js';
 import { TEM_ARTE } from '../ui/card-art.js';
 import { TEM_ICONE } from '../ui/icons.js';
+import { REGRAS } from './achievements.js';
 import { VALID_EFFECT_KINDS, VALID_RELIC_HOOKS, VALID_START_HOOKS } from './effects.js';
 import { VALID_INTENT_KINDS } from './enemy.js';
 import { isValidEventAction } from './events.js';
@@ -181,6 +184,19 @@ export function validateCatalog({ fileExists = null } = {}) {
     }
   }
 
+  // Conquistas
+  checkUniqueIds(CONQUISTAS, 'CONQUISTAS', errors);
+  for (const c of CONQUISTAS) {
+    const ctx = `Conquista '${c.id}'`;
+    checkIcon(c.icon, ctx);
+    if (!REGRAS[c.regra]) errors.push(`${ctx}: regra desconhecida '${c.regra}'`);
+    if (!GRUPOS_CONQUISTA.some((g) => g.id === c.grupo)) errors.push(`${ctx}: grupo inválido '${c.grupo}'`);
+    if (!(c.meta >= 1)) errors.push(`${ctx}: meta inválida '${c.meta}'`);
+    if (c.heroi && !HERO_MAP[c.heroi]) errors.push(`${ctx}: herói inválido '${c.heroi}'`);
+    if (c.dificuldade && !DIFFICULTY_MAP[c.dificuldade]) errors.push(`${ctx}: dificuldade inválida '${c.dificuldade}'`);
+    if (c.secreta && !c.dica) errors.push(`${ctx}: secreta sem dica`);
+  }
+
   return {
     ok: errors.length === 0,
     errors,
@@ -192,6 +208,7 @@ export function validateCatalog({ fileExists = null } = {}) {
       potions: POTIONS.length,
       events: SHRINE_EVENTS.length,
       stages: FASES.length,
+      achievements: CONQUISTAS.length,
       effects: VALID_EFFECT_KINDS.length,
       statuses: VALID_STATUSES.length,
     },
